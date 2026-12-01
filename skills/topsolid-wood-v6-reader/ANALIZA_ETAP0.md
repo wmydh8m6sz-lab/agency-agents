@@ -55,3 +55,15 @@ Zasady bezpieczeństwa: praca wyłącznie na kopiach, zakaz `Save/SaveAs` na ory
 5. Raporty `probe_top_file.py` dla tych kopii (lub same kopie).
 6. Informacje: wersja Windows i bitowość TopSolid (32/64), posiadane moduły (Wood, WoodCam, TopLip, PDM), czy jest licencja TopSolid 7, jak uruchamiany jest TopSolid (skrót z kodami modułów / `top.cod`), jakie maszyny CNC i formaty wyjściowe, jaki docelowy format danych (JSON, Excel, ERP) i jakie pola są kluczowe.
 7. Potwierdzenie, że analiza plików `.top` (RE) nie narusza Waszej umowy licencyjnej z TopSolid.
+
+## 5. Aktualizacja: analiza prawdziwej paczki z TopSolid 6.21 (projekt testowy, wersja 620248)
+
+Bezpośredni odczyt `.top` jest **znacznie bardziej wykonalny**, niż zakładano:
+
+- Kontener: `TOPCOMPRESS_V1.0` + bloki `[u32 rozmiar_po][u32 rozmiar_przed][zlib]` (bloki po 128 KiB) — w pełni dekompresowalny (`scripts/top_extract.py`).
+- Teksty: UTF-16LE z prefiksem długości (u32).
+- Na początku dokumentu złożenia znajduje się **tabela części** (22 kolumny: OBJECT_TYPE, TEMPLATE_PATH, COMPO_*, NB_OCCURRENCES, DESIGNATION, REFERENCE, MATTER, COATING, SUPPLIER…) — daje od razu listę okuć z ilościami oraz listę formatek (kod, ilość, materiał). Odczyt zweryfikowany na wszystkich plikach paczki.
+- Właściwości TopSolid'Wood (`$enclosing_XY_surface`, `$sawing-up_property`, `$nesting_info_property`) zawierają prostopadłościan obejmujący formatki (min/max X/Y/Z w metrach) — np. 3100 × 450 × 18 mm. Do zrobienia: stabilne powiązanie bryły z oznaczeniem formatki.
+- Parametry (`D_PARAM*`): nazwa systemowa, `$designation`, wartość double w metrach.
+- Okleiny: właściwości krawędzi (`ZWOO_EDGE_ASSOC`) — do zbadania.
+- Rysunek `.dft` używa tego samego kontenera; zawiera teksty tabeli (OZNACZENIE/NUMER/NAZWA/ILOŚĆ), opisy i wymiary.
