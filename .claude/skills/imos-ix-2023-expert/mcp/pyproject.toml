@@ -1,0 +1,12 @@
+[project]
+name = "imos-files-mcp"
+version = "0.1.0"
+description = "Read-only MCP server for imos iX 2023 exports (DXF, XML, parts lists, NC)"
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.9,<3", "ezdxf>=1.4.5,<2", "lxml>=5,<7", "openpyxl>=3.1,<4"]
+
+[project.scripts]
+imos-files-mcp = "imos_files.server:main"
+
+[tool.setuptools]
+packages = ["imos_files"]

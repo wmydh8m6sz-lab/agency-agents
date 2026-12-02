@@ -1,0 +1,11 @@
+{
+  "_comment": "PRZYKŁAD - wartości do potwierdzenia z technologiem zakładu. Używane przez check_parts_rules.",
+  "min_length": 60,
+  "min_width": 40,
+  "max_length": 2800,
+  "max_width": 2070,
+  "allowed_thickness": [3, 8, 12, 16, 18, 19, 25, 36],
+  "require_edges_for_material_regex": "^(?!HDF|MDF surowy).*",
+  "allowed_edges": ["ABS 0.8", "ABS 1", "ABS 2", "PCV 0.6", "-"],
+  "material_regex_allowed": "^(W|U|H|F|HDF|MDF).*"
+}
