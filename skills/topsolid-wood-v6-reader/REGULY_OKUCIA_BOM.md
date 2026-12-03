@@ -68,3 +68,18 @@ Arkusz: złączka 143 (=11×3+2 + 18 ścianek×6), trzpień 143, Rafix 90, 173L8
 Wniosek roboczy: blok J–N służy do dopasowania arkusza do ilości z modelu (poprawki +2/+3).
 Lakier 243: materiał MDF_18_L = do lakieru (kolor z notatki rysunku: NCS S 2005-Y60, G25);
 FR 6 szt. 17,32 m² (2 strony) + 0,67 m² obrzeży, blenda 4 szt. 1,04 m² + 0,32 m²; razem 19,35 m².
+
+## Materiał z rysunku
+Gdy model nie daje materiału (część komponentu z „#18”, „Aspect”, pusty opis), materiał brany z notatek rysunku
+„część: opis”: FR/DF → „fronty/drzwi”, blendy → „blend…”, B → „plecy…” (3 mm → wpis z HDF), P → „cokół” lub „korpus”,
+reszta → „korpus”. Opis → kod: NCS/RAL → MDF_<gr>_L, HDF + kolor → HDF_03_<KOLOR>, dekor (U702, PU1802) → ED <dekor> <gr>.
+Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
+
+## Reguły przejęte z KondorApp (lista_okuc.py, lakiery.py)
+- Zaślepka Minifix: kolor wg dekoru korpusu (biała 262.24.751, czarna 262.24.359, jasno-/ciemnoszara — bez kodu);
+  dekor bez reguły → ciemnoszara + uwaga. Dekory itodi (PU1802, U504, U702) nie mają jeszcze reguł.
+- Rafix 20/16: kolor obudowy wg dekoru korpusu (biały 263.10.703 5,25 g, niklowany 263.11.703 12,57 g, czarny,
+  szary metaliczny, brązowy, kremowy); brak reguły → niklowany + uwaga.
+- Lakier: mat/półmat (np. G25) 3 m²/kg, połysk 2 m²/kg; zamówienie w górę co 0,5 kg; katalizator 50 %, rozpuszczalnik 20 %;
+  baza biała/bezbarwna wg RAL (NCS — do uzupełnienia); RAL 9005 i 9003 na stanie (nie zamawiać).
+- UWAGA: w lakiery.py „G25” = półmat. Reguła „front frezowany = kod G.. w opisie” jest więc do zweryfikowania.

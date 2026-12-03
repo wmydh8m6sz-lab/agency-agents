@@ -33,7 +33,6 @@ ONE_LONG_EDGE = {"CC_P", "CC_T"}
 NO_EDGE = {"DOL"}
 THREE_EDGES = {"listwa blendy"}
 EDGE_STD, EDGE_LACQ = "PCV_1MM_1", "PCV_2MM"
-KG_PER_M2 = 1 / 3          # 1 kg lakieru ≈ 3 m²
 
 
 # ------------------------------------------------------------ wejście -------
@@ -71,24 +70,95 @@ def decor_code(finish: str) -> str | None:
     return m.group(1) if m else None
 
 
-def is_lacquered(e) -> bool:
-    if re.search(r"(?i)\bNCS\b|\bRAL\b|lakier", e.finish or ""):
+# ---- materiały z notatek rysunku („korpus: U504 …”, „plecy za szufladami: HDF biały 3mm”, „fronty i blendy: MDF NCS …”)
+LACQ_RX = re.compile(r"(?i)\bNCS\b|\bRAL\b|lakier")
+
+
+def parse_notes(notes):
+    """[(zbiór słów-kluczy części, opis materiału)] z notatek „część: materiał”."""
+    out = []
+    for n in notes:
+        if ":" not in n:
+            continue
+        k, v = n.split(":", 1)
+        keys = {w.strip().lower() for w in re.split(r",|/|\bi\b|\boraz\b", k) if w.strip()}
+        out.append((keys, v.strip()))
+    return out
+
+
+def _category(des: str) -> list[str]:
+    d = des.lower()
+    if d in ("fr", "df") or d.startswith(("front", "drzwi", "szuflad")):
+        return ["front", "drzwi"]
+    if "blend" in d:
+        return ["blend", "front"]
+    if d == "b" or d.startswith("plec"):
+        return ["plecy"]
+    if d == "p" or d.startswith("cok"):
+        return ["cokół", "cokol", "korpus"]
+    return ["korpus"]
+
+
+def note_for(e, nmap) -> str | None:
+    for cat in _category(e.designation):
+        cand = [v for keys, v in nmap if any(cat in k for k in keys)]
+        if not cand:
+            continue
+        if cat == "plecy" and len(cand) > 1:
+            thin = e.thickness <= 4
+            pick = [v for v in cand if bool(re.search(r"(?i)hdf|\b3\s*mm", v)) == thin]
+            cand = pick or cand
+        return cand[0]
+    return None
+
+
+def material_from_text(txt: str, t: int) -> str | None:
+    if not txt:
+        return None
+    if LACQ_RX.search(txt):
+        return f"MDF_{t}_L"
+    if re.search(r"(?i)hdf", txt) or t <= 4:
+        col = next((c for w, c in (("bia", "BIAŁY"), ("czarn", "CZARNY"), ("szar", "SZARY")) if w in txt.lower()), "BIAŁY")
+        return f"HDF_{t:02d}_{col}"
+    m = re.search(r"\b([A-Z]{1,3}\d{3,5}[A-Z]?)\b", txt)
+    return f"ED {m.group(1)} {t}" if m else None
+
+
+def is_lacquered(e, note: str | None = None) -> bool:
+    if LACQ_RX.search(e.finish or ""):
+        return True
+    if not decor_code(e.finish) and note and LACQ_RX.search(note) and e.thickness >= 16:
         return True
     return not e.finish and "MDF" in e.base_material.upper() and e.thickness >= 16
 
 
-def material_code(e, main_decor: str | None) -> str:
+def material_code(e, main_decor: str | None, note: str | None = None) -> tuple[str, str]:
+    """(kod materiału, źródło: model | rysunek | domyślny | '')."""
+    m = _material_model(e, main_decor if not note else None, note)
+    if m and re.match(r"(ED \S+|HDF_|MDF_)", m):
+        return m, "model"
+    n = material_from_text(note, int(round(e.thickness)))
+    if n:
+        return n, "rysunek"
+    if main_decor and e.thickness >= 16:
+        return f"ED {main_decor} {int(round(e.thickness))}", "domyślny"
+    return m or "", ""
+
+
+def _material_model(e, main_decor: str | None, note: str | None) -> str:
     t = int(round(e.thickness))
     fin = (e.finish or "").strip()
-    if is_lacquered(e):
+    if is_lacquered(e, note):
         return f"MDF_{t}_L"
     if "HDF" in fin.upper() or t <= 4:
         colour = re.sub(r"(?i)hdf|\d+\s*mm", "", fin).strip().upper() or "BIAŁY"
         return f"HDF_{t:02d}_{colour}"
     code = decor_code(fin)
-    if fin.startswith("#") or not fin:           # część komponentu bez dekoru → dekor projektu
+    if fin.startswith("#") or not fin:           # część komponentu bez dekoru → rysunek / dekor projektu
         if t <= 10:
             return f"MDF_{t}_L"
+        if note:
+            return ""
         code = main_decor
     return f"ED {code} {t}" if code else fin
 
@@ -129,12 +199,15 @@ def length_width(e):
 
 
 # ------------------------------------------------------------ BOM -----------
-def build_bom(panels, project, tk):
+def build_bom(panels, project, tk, notes=()):
     decors = Counter(decor_code(e.finish) for e in panels if decor_code(e.finish))
     main_decor = decors.most_common(1)[0][0] if decors else None
+    nmap = parse_notes(notes)
     rows = []
     for e in panels:
-        lacq = is_lacquered(e)
+        note = note_for(e, nmap)
+        lacq = is_lacquered(e, note)
+        mat, msrc = material_code(e, main_decor, note)
         dl, sz = length_width(e)
         gr = e.thickness
         ob = edges(e.designation, lacq, gr, lacq and is_milled_front(e))
@@ -142,7 +215,7 @@ def build_bom(panels, project, tk):
         rows.append({
             "NAZWA": f"{e.designation}_{e.eid}_A", "INDEKS_ELEMENTU": e.eid, "KOLEKCJA": f"{e.designation} ",
             "NAZWA_PRODUKTU": f"TK{tk}_{project}", "KOMENTARZ": "", "DL": fmt(dl), "SZER": fmt(sz), "GR": fmt(gr),
-            "MATERIAL": material_code(e, main_decor), "ILOSC": 1, "SLOJE": "TAK",
+            "MATERIAL": mat, "_msrc": msrc, "ILOSC": 1, "SLOJE": "TAK",
             "OB1": ob[0], "OB2": ob[1], "OB3": ob[2], "OB4": ob[3], "DLN": fmt(dl), "SZERN": fmt(sz),
             "CAM_FILE_NAME": "", "CAM_FILE_NAME2": "", "_lakier": lacq,
             "_L": dl, "_W": sz, "_T": gr,
@@ -151,12 +224,57 @@ def build_bom(panels, project, tk):
     return rows
 
 
+# ------------------------------------------------------------ reguły KondorApp (lista_okuc.py, lakiery.py) --
+ZASL = {"biała": ("MINIFIX 15 ZAŚLEPKA BIAŁA", "262.24.751"), "jasnoszara": ("MINIFIX 15 ZAŚLEPKA JASNOSZARA", ""),
+        "ciemnoszara": ("MINIFIX 15 ZAŚLEPKA CIEMNOSZARA", ""), "czarna": ("MINIFIX 15 ZAŚLEPKA CZARNA", "262.24.359")}
+G_ZASL = 0.25
+ZASL_KOL = [("biała", r"W ?1000|W ?1100|8685|MPX CPL Weiss|MEL Weiss|RAL[ -]?90(03|10|16|01|02)|RAL[ -]?1019|biel|bia[łl]|bielon"),
+            ("czarna", r"U ?899|RAL[ -]?(9005|8022|5021)|czarn"),
+            ("jasnoszara", r"U ?775|U ?732|U ?156|U ?216|U ?211|RAL[ -]?70(44|47|32|36)|buk|d[ąa]b natur|H ?3395|H ?3165|RAL[ -]?(5024|6019|6034|1015)"),
+            ("ciemnoszara", r"U ?960|U ?604|U ?335|RAL[ -]?70(16|24|01)|H ?3734|H ?3043|mahoń|RAL[ -]?(5001|5007|5014|6021|4010|3031|2003|1023)")]
+R_ = r"RAL[ -]?"
+RAFIX = {"biały": ("RAFIX 20 ZŁĄCZKA BIAŁA 7/16", "263.10.703", 5.25), "niklowany": ("RAFIX 20 ZŁĄCZKA NIKIEL 7/16", "263.11.703", 12.57),
+         "czarny": ("RAFIX 20/16, CZARNY", "", 5.25), "szary metaliczny": ("RAFIX 20/16, SZARY METALICZNY", "", 5.25),
+         "brązowy": ("RAFIX 20/16, BRĄZOWY", "", 5.25), "kremowy": ("RAFIX 20/16, KREMOWY", "", 5.25)}
+RAFIX_REG = [("niklowany", r"^\s*(Fornir|D[ąa]b|Buk|Klon|Orzech|Jesion|Mahoń)"),
+             ("brązowy", r"H ?3734|" + R_ + r"80\d\d"),
+             ("kremowy", r"D[ąa]b bia|H ?3165|H ?3395|U ?211|U ?156|" + R_ + r"(9001|1021|1006)"),
+             ("szary metaliczny", r"U ?732|U ?502|U ?604|" + R_ + r"(7032|7035|7047|5024)"),
+             ("czarny", r"U ?899|" + R_ + r"(9005|9004|7016)"),
+             ("biały", r"W ?1000|W ?1100|8685|U ?775|" + R_ + r"(9003|9010|9016|1019)|Multipleks bia|MDF bia|Bia[łl]y|Biel"),
+             ("niklowany", r"U ?960|RAL")]
+# lakier
+WYDAJ = {"M": 3.0, "HG": 2.0}                 # m²/kg: mat/półmat (np. G25) 3, połysk 2
+NA_STANIE = {"9005", "9003"}                  # RAL na stanie — nie zamawiamy
+KATALIZATOR, ROZPUSZCZALNIK, KROK_KG = 0.50, 0.20, 0.5
+BAZA_BIALA = {"9001", "9002", "9003", "9005", "9010", "9016", "7009", "7016", "7024", "7032", "7044", "7047", "1019", "4009",
+              "5014", "6019", "6021", "6034"}
+BAZA_BEZB = {"1016", "1018", "1021", "3003", "3004", "3016", "3028", "5003", "6004", "6011", "6039"}
+
+
+def _pick(rules, txt, default):
+    for k, rx in rules:
+        if re.search(rx, txt or "", re.I):
+            return k, False
+    return default, True
+
+
+def korpus_text(notes, panels) -> str:
+    for keys, v in parse_notes(notes):
+        if any("korpus" in k for k in keys):
+            return v
+    decors = Counter(e.finish for e in panels if decor_code(e.finish))
+    return decors.most_common(1)[0][0] if decors else ""
+
+
 # ------------------------------------------------------------ okucia --------
 def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     cat = {c["lp"]: c for c in catalogue}
     q = Counter()          # lp -> ilość
     src, extra, uwagi = {}, {}, []
     notes_l = " ".join(notes).lower()
+    korpus = korpus_text(notes, panels)
+    over = {}                                   # lp -> (nazwa, kod, waga) zamiast katalogu
     tipon = any(re.search(r"(?i)tip.?on", n) for n, _ in hw) or "push to open" in notes_l
     n_cokol = sum(1 for e in panels if e.designation == "P")
 
@@ -176,8 +294,15 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
         elif "PODWOJNY" in u or "PODWÓJNY" in u:
             add(4, n, "model")
         elif "RAFIX" in u:
-            nikiel = any("RAFIX" in c.upper() and "NIKIEL" in c.upper() for c in codes)
-            add(6 if nikiel else 5, n, "model")
+            rk, rdef = _pick(RAFIX_REG, korpus, "niklowany")
+            lp_r = 5 if rk != "niklowany" else 6
+            add(lp_r, n, f"model; kolor {rk} wg korpusu „{korpus}”" + (" (reguła domyślna)" if rdef else ""))
+            over[lp_r] = RAFIX[rk]
+            if rdef:
+                uwagi.append(f"Rafix: dekor korpusu „{korpus}” nie ma reguły koloru — przyjęto NIKLOWANY, sprawdź")
+            m_nik = any("RAFIX" in c.upper() and "NIKIEL" in c.upper() for c in codes)
+            if m_nik and rk != "niklowany":
+                uwagi.append(f"Rafix: w modelu nikiel, reguła korpusu daje „{rk}” — wzięto regułę")
             add(8, n, "model (trzpień do Rafix)")
         elif "DOWEL" in u or "KOŁEK" in u or "KOLEK" in u:
             add(18, n, "model")
@@ -236,7 +361,13 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     if q[4]:   # łączenie blatów: każdy trzpień podwójny łączy 2 złączki, których nie ma wśród mimośrodów modelu
         add(1, 2 * q[4], f"model + 2 × trzpień podwójny ({q[4]}) — łączenie blatów")
     if q[1]:
-        add(3, q[1], "tyle co złączek (decyzja: zaślepka do każdej złączki)")
+        zk, zdef = _pick(ZASL_KOL, korpus, "ciemnoszara")
+        add(3, q[1], f"tyle co złączek; kolor {zk} wg korpusu „{korpus}”" + (" (reguła domyślna)" if zdef else ""))
+        over[3] = (ZASL[zk][0], ZASL[zk][1], G_ZASL)
+        if zdef:
+            uwagi.append(f"Zaślepki: dekor korpusu „{korpus}” nie ma reguły koloru — przyjęto CIEMNOSZARĄ, sprawdź")
+        if not ZASL[zk][1]:
+            uwagi.append(f"Zaślepka {zk}: brak kodu Häfele w regułach — uzupełnij")
     # kołki 8×35: formuła użytkownika (256) jako minimum; model bywa niepełny, ale może zawierać więcej (blendy, listwy)
     cnt = Counter(e.designation for e in panels)
     backs18 = sum(1 for e in panels if e.designation == "B" and e.thickness >= 16)
@@ -278,6 +409,9 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
             continue
         n = q.get(lp, 0)
         w = c["waga_g"]
+        c = dict(c)
+        if lp in over:
+            c["nazwa"], c["kod"], w = over[lp]
         if lp in tandem_w and lp in extra:
             w = tandem_w[lp].get(int(extra[lp][2:]), w)
         if lp == 49 and lp in extra:
@@ -304,7 +438,9 @@ def match_handle(text: str, catalogue):
 
 # ------------------------------------------------------------ lakier --------
 def build_lacquer(bom, notes):
-    colour = next((n for n in notes if re.search(r"(?i)\bNCS\b|\bRAL\b|lakier", n)), "")
+    """Wg lakiery.py: m² dookoła (2 strony + krawędzie); mat/półmat 3 m²/kg, połysk 2 m²/kg; zamówienie w górę co 0,5 kg;
+    katalizator 50 %, rozpuszczalnik 20 %; RAL 9005/9003 na stanie."""
+    colour = next((n for n in notes if LACQ_RX.search(n)), "")
     rows, tot = Counter(), 0.0
     for r in bom:
         if not r["_lakier"]:
@@ -312,8 +448,21 @@ def build_lacquer(bom, notes):
         a = (2 * r["_L"] * r["_W"] + 2 * (r["_L"] + r["_W"]) * r["_T"]) / 1e6
         rows[r["KOLEKCJA"].strip()] += a
         tot += a
-    kg = math.ceil(tot * KG_PER_M2 * 10) / 10
-    return colour, rows, round(tot, 2), kg
+    m = re.search(r"(?i)\b(NCS|RAL)\s*((?:S\s*)?[0-9]{4}(?:-[A-Z0-9]+)?|[0-9]{4})", colour)
+    system, kod = (m.group(1).upper(), m.group(2).upper()) if m else ("", "")
+    wyk = "HG" if re.search(r"(?i)po[lł]ysk|high ?gloss|\bHG\b|\bG\s*[7-9]\d\b", colour) else "M"
+    g = re.search(r"\bG\s*(\d{1,3})\b", colour)
+    wyk_txt = ("połysk" if wyk == "HG" else "półmat" if g else "mat") + (f" G{g.group(1)}" if g else "")
+    if system == "RAL":
+        baza = "biała" if kod in BAZA_BIALA else "bezbarwna" if kod in BAZA_BEZB else "bezbarwna ?"
+    else:
+        baza = "? (NCS — dopisz bazę)" if system == "NCS" else "?"
+    kg = tot / WYDAJ[wyk]
+    na_stanie = system == "RAL" and kod in NA_STANIE
+    zam = 0.0 if na_stanie else math.ceil(kg / KROK_KG - 1e-9) * KROK_KG
+    return {"opis": colour, "kolor": f"{system} {kod}".strip(), "wyk": wyk_txt, "baza": baza, "grupy": rows,
+            "m2": round(tot, 2), "kg": round(kg, 2), "zam": zam, "kat": round(zam * KATALIZATOR, 2),
+            "rozp": round(zam * ROZPUSZCZALNIK, 2), "na_stanie": na_stanie, "wydaj": WYDAJ[wyk]}
 
 
 # ------------------------------------------------------------ zapis ---------
@@ -344,15 +493,28 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
     ws.append(["", "WAGA PACZKI Z OKUCIAMI [kg]", "", "", "", "", "", weight])
     for col, wdt in zip("ABCDEFGHI", (5, 48, 14, 12, 8, 7, 12, 10, 44)):
         ws.column_dimensions[col].width = wdt
-    colour, groups, m2, kg = lacq
+    L = lacq
     wl = wb.create_sheet("Lakier")
-    if groups:
-        wl.append(["Kolor / opis z rysunku", colour])
+    if L["grupy"]:
+        wl.append(["Opis z rysunku", L["opis"]])
+        wl.append(["Kolor", L["kolor"]])
+        wl.append(["Wykończenie", L["wyk"]])
+        wl.append(["Baza", L["baza"]])
+        wl.append([])
         wl.append(["Element", "m² (2 strony + krawędzie)"])
-        for g, a in groups.items():
+        for g, a in L["grupy"].items():
             wl.append([g, round(a, 2)])
-        wl.append(["RAZEM m²", m2])
-        wl.append(["Lakier [kg] (1 kg ≈ 3 m²)", kg])
+        wl.append(["RAZEM m²", L["m2"]])
+        wl.append([f"Zużycie [kg] ({L['wydaj']:g} m²/kg)", L["kg"]])
+        wl.append([])
+        if L["na_stanie"]:
+            wl.append(["ZAMÓWIENIE", "kolor na stanie — nie zamawiać"])
+        else:
+            wl.append(["ZAMÓWIENIE lakier [kg] (w górę co 0,5)", L["zam"]])
+            wl.append(["Katalizator 50 % [kg]", L["kat"]])
+            wl.append(["Rozpuszczalnik 20 % [kg]", L["rozp"]])
+        wl.column_dimensions["A"].width = 40
+        wl.column_dimensions["B"].width = 50
     else:
         wl.append(["Brak elementów lakierowanych w projekcie"])
     wu = wb.create_sheet("Uwagi")
@@ -395,7 +557,7 @@ def main() -> int:
             pass
     tk = tk or "XX"
     stem = f"TK{tk}_{project}"
-    bom = build_bom(panels, project, tk)
+    bom = build_bom(panels, project, tk, notes)
     catalogue = json.loads((CFG / "katalog_okuc.json").read_text(encoding="utf-8"))
     hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes)
     lacq = build_lacquer(bom, notes)
@@ -403,12 +565,18 @@ def main() -> int:
     assumed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if "#oznaczenie_przypisane" in e.props)
     if assumed:
         uwagi.append("Oznaczenie przypisane po podobieństwie (brak na rysunku) — sprawdź: " + ", ".join(assumed))
+    z_rys = sorted(r["NAZWA"] for r in bom if r["_msrc"] in ("rysunek", "domyślny"))
+    if z_rys:
+        uwagi.append("Materiał wzięty z opisu na rysunku / dekoru projektu (brak w modelu) — sprawdź: " + ", ".join(z_rys))
+    brak = sorted(r["NAZWA"] for r in bom if not r["MATERIAL"])
+    if brak:
+        uwagi.append("BRAK MATERIAŁU — uzupełnij ręcznie: " + ", ".join(brak))
     guessed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if e.grain_axis is None)
     if guessed:
         uwagi.append("Kierunek słojów nieodczytany z pliku (DL/SZER regułą — sprawdź): " + ", ".join(guessed))
     write_outputs(a.out, stem, bom, hw_rows, weight, uwagi, lacq, notes)
     print(f"{stem}: {len(bom)} formatek, okucia {sum(1 for r in hw_rows if r['ilosc'])} pozycji, "
-          f"waga paczki {weight} kg, lakier {lacq[2]} m² / {lacq[3]} kg -> {a.out}")
+          f"waga paczki {weight} kg, lakier {lacq['m2']} m² / zamówić {lacq['zam']} kg -> {a.out}")
     return 0
 
 
