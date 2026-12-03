@@ -412,6 +412,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
         c = dict(c)
         if lp in over:
             c["nazwa"], c["kod"], w = over[lp]
+            if lp == 39:
+                c["producent"] = ""
         if lp in tandem_w and lp in extra:
             w = tandem_w[lp].get(int(extra[lp][2:]), w)
         if lp == 49 and lp in extra:
