@@ -1,5 +1,12 @@
 # paczka2bom — paczka TopSolid 6.21 → BOM, okucia, lakier
 
+## Windows (najprościej)
+1. Zainstaluj Pythona 3 z python.org (zaznacz „Add python.exe to PATH”).
+2. Skopiuj folder `app` na dysk, np. `C:\paczka2bom`.
+3. Przeciągnij paczkę zip od projektanta (albo folder z `toc.dat`) na `uruchom.bat`.
+   Za pierwszym razem doinstaluje `numpy` i `openpyxl`. Wyniki: folder `wyniki` obok paczki.
+   Tydzień TK jest podpowiadany z daty projektu; inny podasz z wiersza poleceń: `py paczka2bom.py 256.zip --tk 47`.
+
 ```
 pip install numpy openpyxl
 python paczka2bom.py 256.zip [--tk 46] [--out wyniki]
