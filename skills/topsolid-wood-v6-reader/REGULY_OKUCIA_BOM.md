@@ -17,7 +17,9 @@ Kolumny: NAZWA;INDEKS_ELEMENTU;KOLEKCJA;NAZWA_PRODUKTU;KOMENTARZ;DL;SZER;GR;MATE
 Opis na rysunku w notatce materiałowej, np. 243: „fronty i blendy: MDF NCS S 2005-Y60, G25”.
 Lakierowane = surowe MDF bez dekoru (materiał MDF_<gr>_L) lub kolor NCS/RAL.
 - lakierujemy **dwustronnie + krawędzie**; wydajność **1 kg ≈ 3 m²**,
-- elementy lakierowane mają okleinę **PCV_2MM** dookoła.
+- elementy lakierowane **gładkie** (np. blenda) mają okleinę **PCV_2MM** dookoła,
+- fronty lakierowane **frezowane** — **bez okleiny**; rozpoznanie: oznaczenie frontu (FR/DF) + kod wzoru frezu
+  w opisie materiału (np. „MDF NCS S 2005-Y60, **G25**”). Potwierdzone przez użytkownika, zgodne z CSV 243.
 
 ## Arkusz okuć — zrekonstruowana logika (kolumny J–N „RODZAJ”)
 Dane wejściowe: COKÓŁ (liczba cokołów), WANDE (liczba ścianek), ILOŚĆ/SZT dla MINIFIX i KOŁEK,

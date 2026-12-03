@@ -27,6 +27,8 @@ import topsolid6 as ts  # noqa: E402
 
 CFG = Path(__file__).resolve().parent / "config"
 DRAWER = {"BOKI", "CC_P", "CC_T", "DOL"}
+FRONTS = {"FR", "DF", "DRZWI", "FRONT"}
+FREZ = re.compile(r"(?i)\bG\d{1,3}\b|frez")      # kod wzoru frezu na froncie, np. „G25”
 ONE_LONG_EDGE = {"CC_P", "CC_T"}
 NO_EDGE = {"DOL"}
 THREE_EDGES = {"listwa blendy"}
@@ -91,9 +93,14 @@ def material_code(e, main_decor: str | None) -> str:
     return f"ED {code} {t}" if code else fin
 
 
-def edges(des: str, lacq: bool, t: float):
+def is_milled_front(e) -> bool:
+    """Front lakierowany frezowany (kod wzoru frezu w opisie) — bez okleiny. Gładki lakierowany → PCV_2MM."""
+    return e.designation.upper() in FRONTS and bool(FREZ.search(e.finish or ""))
+
+
+def edges(des: str, lacq: bool, t: float, milled: bool = False):
     if lacq:
-        return [EDGE_LACQ] * 4
+        return [""] * 4 if milled else [EDGE_LACQ] * 4
     if des in NO_EDGE or t <= 4:
         return [""] * 4
     if des in ONE_LONG_EDGE:
@@ -130,7 +137,7 @@ def build_bom(panels, project, tk):
         lacq = is_lacquered(e)
         dl, sz = length_width(e)
         gr = e.thickness
-        ob = edges(e.designation, lacq, gr)
+        ob = edges(e.designation, lacq, gr, lacq and is_milled_front(e))
         fmt = lambda v: f"{v:g}"  # noqa: E731
         rows.append({
             "NAZWA": f"{e.designation}_{e.eid}_A", "INDEKS_ELEMENTU": e.eid, "KOLEKCJA": f"{e.designation} ",
