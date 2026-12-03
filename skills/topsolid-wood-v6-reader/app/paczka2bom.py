@@ -236,7 +236,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     if q[4]:   # łączenie blatów: każdy trzpień podwójny łączy 2 złączki, których nie ma wśród mimośrodów modelu
         add(1, 2 * q[4], f"model + 2 × trzpień podwójny ({q[4]}) — łączenie blatów")
     if q[1]:
-        add(3, q[1], "= złączki (decyzja: zaślepka do każdej złączki)")
+        add(3, q[1], "tyle co złączek (decyzja: zaślepka do każdej złączki)")
     # kołki 8×35: formuła użytkownika (256) jako minimum; model bywa niepełny, ale może zawierać więcej (blendy, listwy)
     cnt = Counter(e.designation for e in panels)
     backs18 = sum(1 for e in panels if e.designation == "B" and e.thickness >= 16)
@@ -263,7 +263,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     legs = 2 * (q[73] + q[86]) + 3 * sum(q[lp] for lp in range(76, 81)) + q[81] + q[82]
     if legs:
         add(46, legs, "formuła: nóżki (2×poz.73,86 + 3×poz.76–80 + poz.81–82)")
-        add(47, legs, "formuła: = mufy M8")
+        add(47, legs, "formuła: tyle co mufy M8")
     legs_screws = 4 * (q[74] + q[75]) + 3 * sum(q[lp] for lp in range(83, 86))
     if legs_screws:
         add(35, legs_screws, "formuła: 4×poz.74–75 + 3×poz.83–85")
@@ -337,6 +337,8 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
     for c in ws[2]:
         c.font = Font(bold=True)
     for r in hw_rows:
+        if not r["ilosc"]:          # tylko pozycje występujące w projekcie
+            continue
         ws.append([r["lp"], r["nazwa"], r["kod"], r["producent"], r["ilosc"], "", r["waga_szt"], r["waga"], r["zrodlo"]])
     ws.append([])
     ws.append(["", "WAGA PACZKI Z OKUCIAMI [kg]", "", "", "", "", "", weight])
