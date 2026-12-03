@@ -379,9 +379,10 @@
   "lp": 49,
   "wiersz": 53,
   "nazwa": "DRĄŻEK UBRANIOWY + 2 WSPORNIKI",
-  "kod": "L=",
-  "producent": "554",
-  "waga_g": 0.38
+  "kod": "",
+  "producent": "",
+  "waga_g": 0.38,
+  "uwaga": "waga_g na 1 mm długości (arkusz: 0,38 × L)"
  },
  {
   "lp": 50,

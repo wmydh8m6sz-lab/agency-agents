@@ -5,6 +5,8 @@ Format notes: ../FORMAT_TOP_V6.md
 """
 from __future__ import annotations
 
+import bisect
+import math
 import re
 import struct
 import zlib
@@ -100,6 +102,9 @@ def _boxes(seg: bytes, base: int):
     return sorted(res)
 
 
+_DECOR = re.compile(r"\s*[A-Z]{0,3}\d{3,5}[A-Z]?\b")
+
+
 def _is_key(t: str) -> bool:
     """Property keys look like '$designation', '$property_bom_image'; materials like '$acer' are short."""
     return t.startswith("$") and ("_" in t or t in ("$designation", "$reference", "$supplier", "$tool", "$hole", "$SET", "$CAM"))
@@ -115,6 +120,7 @@ class Element:
     designation: str = ""
     has_bom: bool = False
     box: tuple | None = None  # (dx, dy, dz) mm in assembly frame
+    grain_axis: int | None = None  # 0/1/2 = X/Y/Z złożenia; oś X ramy rozkroju (= kierunek DL)
     props: list = field(default_factory=list)
 
     @property
@@ -140,8 +146,9 @@ def elements(raw: bytes, strs=None) -> list[Element]:
                     props=props, has_bom="$property_bom_image" in props)
         if len(props) > 1 and not _is_key(props[1]):
             e.base_material = props[1]
-            if len(props) > 2 and not props[2].startswith("$"):
-                e.finish = props[2]
+            cand = [t for t in props[2:8] if not t.startswith(("$", "%", "R_")) and len(t) > 1]
+            dec = [t for t in cand if _DECOR.match(t) or "HDF" in t.upper()]
+            e.finish = dec[0] if dec else (props[2] if len(props) > 2 and not props[2].startswith("$") else "")
         if "$designation" in props:
             k = props.index("$designation")
             if k + 1 < len(props) and not props[k + 1].startswith("$"):
@@ -152,6 +159,31 @@ def elements(raw: bytes, strs=None) -> list[Element]:
             e.box = Counter(b for _, b in bx).most_common(1)[0][0]
         out.append(e)
     return out
+
+
+def _frame_x_axis(raw: bytes, off: int):
+    """$sawing-up_frame_property: origin(3) + oś X(3) + oś Y(3) jako double; zwykle 58 B za początkiem nazwy."""
+    for st in [58] + list(range(0, 0x300)):
+        p = off + st
+        if p + 72 > len(raw):
+            return None
+        v = struct.unpack_from("<9d", raw, p)
+        a, b = v[3:6], v[6:9]
+        if all(map(math.isfinite, v)) and abs(sum(x * x for x in a) - 1) < 1e-9 and abs(sum(x * x for x in b) - 1) < 1e-9 \
+                and abs(sum(x * y for x, y in zip(a, b))) < 1e-9 and max(abs(x) for x in v[:3]) < 20:
+            return max(range(3), key=lambda i: abs(a[i]))
+    return None
+
+
+def assign_grain(raw: bytes, strs, panels: list[Element]) -> None:
+    """Rama rozkroju formatki leży przed jej rekordem D_ELT (między poprzednią formatką a nią)."""
+    frames = [o for o, t in strs if t == "$sawing-up_frame_property"]
+    prev = 0
+    for e in sorted(panels, key=lambda e: e.offset):
+        k = bisect.bisect_left(frames, e.offset) - 1
+        if k >= 0 and frames[k] > prev:
+            e.grain_axis = _frame_x_axis(raw, frames[k])
+        prev = e.offset
 
 
 def creation_date(strs) -> str | None:
@@ -204,6 +236,10 @@ def dft_tables(texts):
                     hw.append((nm.strip(), int(float(qt.replace(",", ".")))))
                 except ValueError:
                     pass
+    # etykiety strzałek: pary „OZNACZENIE”, „INDEKS” (rysunki bez tabeli OZNACZENIE/IDENTYFIKATOR)
+    for (a, fa), (b, _) in zip(texts, texts[1:]):
+        if fa == "IsonormD" and b.isdigit() and re.fullmatch(r"[A-Z][A-Z0-9_]{0,11}", a.strip()):
+            des_map.setdefault(int(b), a.strip())
     notes = [t.strip() for t, f in texts
              if ":" in t and len(t) > 8 and not t.lower().startswith(("data:", "rewizja:")) and "<" not in t]
     return des_map, hw, list(dict.fromkeys(notes))
@@ -215,9 +251,17 @@ _PANEL_MAT = re.compile(r"(?i)mdf|hdf|wood%|\$acer|pb_|mel|%moje%|plyt|płyt|skl
 def panel_elements(elems: list[Element], dft_designations: dict[int, str], hardware_names=()) -> list[Element]:
     """Elements that are formatki in the cutting BOM (verified 41/41 on project 256)."""
     hw = {h.lower() for h in hardware_names}
-    out = []
-    for e in elems:
+    out, orphans = [], []
+    for k, e in enumerate(elems):
         e.designation = e.designation or dft_designations.get(e.eid, "")
+        if not e.designation and e.kind == "#part":   # oznaczenie na poprzedzającym #shape o tym samym gabarycie
+            for p in elems[max(0, k - 3):k][::-1]:
+                if p.designation and p.box and e.box and sorted(p.box)[:2] == sorted(e.box)[:2]:  # długość bywa „modyfikowana”
+                    e.designation = p.designation
+                    break
+        if not e.designation and e.kind == "#part" and e.box and "$property_bom_image" in e.props[:4]:
+            orphans.append(e)
+            continue
         if not e.designation or e.designation.lower() in hw or not e.box:
             continue
         head = e.props[:6]
@@ -226,5 +270,12 @@ def panel_elements(elems: list[Element], dft_designations: dict[int, str], hardw
         else:
             ok = "$property_bom_image" in head and "$designation" in head and bool(_PANEL_MAT.search(e.base_material))
         if ok:
+            out.append(e)
+    # formatka bez oznaczenia: jednoznaczne oznaczenie innej formatki o tym samym wykończeniu i przekroju
+    for e in orphans:
+        names = {o.designation for o in out if o.finish == e.finish and sorted(o.box)[:2] == sorted(e.box)[:2]}
+        if len(names) == 1:
+            e.designation = names.pop()
+            e.props = e.props + ["#oznaczenie_przypisane"]
             out.append(e)
     return out

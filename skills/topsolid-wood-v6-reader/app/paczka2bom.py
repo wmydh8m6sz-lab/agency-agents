@@ -107,6 +107,10 @@ def length_width(e):
     """DL/SZER. Reguła (39/41 zgodnych w 256): pion = DL; szuflady: dłuższy = DL."""
     dx, dy, dz = e.box
     thin = min(range(3), key=lambda i: e.box[i])
+    if e.grain_axis is not None and e.grain_axis != thin:
+        other = next(i for i in range(3) if i not in (thin, e.grain_axis))
+        return e.box[e.grain_axis], e.box[other]
+    thin = min(range(3), key=lambda i: e.box[i])
     if e.designation in DRAWER:
         a, b = sorted([v for i, v in enumerate(e.box) if i != thin], reverse=True)
         return a, b
@@ -257,9 +261,11 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
         w = c["waga_g"]
         if lp in tandem_w and lp in extra:
             w = tandem_w[lp].get(int(extra[lp][2:]), w)
+        if lp == 49 and lp in extra:
+            w = round(w * int(extra[lp][2:]), 1)
         wt = (w or 0) * n if lp != 87 else 200 * n
         total += wt
-        out.append({"lp": lp, "nazwa": c["nazwa"], "kod": c["kod"] or extra.get(lp, ""), "producent": c["producent"],
+        out.append({"lp": lp, "nazwa": c["nazwa"], "kod": extra.get(lp) or c["kod"], "producent": c["producent"],
                     "ilosc": n or "", "waga_szt": w, "waga": round(wt, 2) if n else "", "zrodlo": src.get(lp, "")})
     return out, round(total / 1000, 2), uwagi
 
@@ -357,6 +363,7 @@ def main() -> int:
         parts = ts.parts_table(top_raw)
         codes = sorted({t for _, t in top_str if t.startswith("$Variant=")})
         panels = ts.panel_elements(ts.elements(top_raw, top_str), des_map, [h for h, _ in hw])
+        ts.assign_grain(top_raw, top_str, panels)
 
     tk = a.tk
     cdate = ts.creation_date(top_str)
@@ -372,7 +379,12 @@ def main() -> int:
     hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes)
     lacq = build_lacquer(bom, notes)
     uwagi.insert(0, f"TK{tk} podpowiedziane z daty utworzenia projektu {cdate} — zmień parametrem --tk" if not a.tk else f"TK{tk} podane ręcznie")
-    uwagi.append("Kierunek DL/SZER ustalony regułą (pion = długość); sprawdź fronty, gdzie słoje biegną poziomo")
+    assumed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if "#oznaczenie_przypisane" in e.props)
+    if assumed:
+        uwagi.append("Oznaczenie przypisane po podobieństwie (brak na rysunku) — sprawdź: " + ", ".join(assumed))
+    guessed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if e.grain_axis is None)
+    if guessed:
+        uwagi.append("Kierunek słojów nieodczytany z pliku (DL/SZER regułą — sprawdź): " + ", ".join(guessed))
     write_outputs(a.out, stem, bom, hw_rows, weight, uwagi, lacq, notes)
     print(f"{stem}: {len(bom)} formatek, okucia {sum(1 for r in hw_rows if r['ilosc'])} pozycji, "
           f"waga paczki {weight} kg, lakier {lacq[2]} m² / {lacq[3]} kg -> {a.out}")

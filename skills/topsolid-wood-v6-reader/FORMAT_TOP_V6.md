@@ -25,8 +25,13 @@ Napisy: `[u32 liczba_znaków][UTF-16LE]`. Liczby: double LE w **metrach**.
      wykończenie (`PU1802 ochre`, `HDF biały 3mm`), `$designation` (+ wartość, jeśli lokalna).
 3. **Gabaryt**: 6 double (xmin,xmax,ymin,ymax,zmin,zmax) w układzie złożenia, w obrębie rekordu
    (także w `$enclosing_XY_surface`, `$valorisation_property`, `$nesting_info_property`).
-4. **Rama rozkroju** `$sawing-up_frame_property`: origin(3) + oś X(3) + oś Y(3) → DL = wymiar wzdłuż osi X ramy,
-   SZER = wzdłuż osi Y (zweryfikowane na CC_P 2363). Dla części z komponentów rama bywa poza rekordem — TODO.
+4. **Rama rozkroju** `$sawing-up_frame_property` leży w rekordzie **przed** rekordem D_ELT formatki.
+   58 B za początkiem nazwy: origin(3) + oś X(3) + oś Y(3) double. **Oś X ramy = kierunek DL (słoje).**
+   Zweryfikowane: 256 41/41, 242 21/23, 243 68/74 (pozostałe bez ramy → reguła + ostrzeżenie).
+4a. **Oznaczenie formatki**: inline `$designation`, tabela OZNACZENIE/IDENTYFIKATOR_ELEMENTU w .dft,
+   etykiety strzałek w .dft (pary „OZN”, „indeks”), `#shape` tuż przed `#part` o tym samym przekroju,
+   ostatecznie inna formatka o tym samym wykończeniu i przekroju.
+4b. Wykończenie (dekor) to pierwszy napis rekordu pasujący do kodu dekoru (`U504 ST9…`) — przed nim bywa `Aspect`.
 5. Parametry `D_PARAM*`: nazwa systemowa, `$designation`, wartość double.
 6. Okucia: `$STD=<biblioteka>\<rodzina>\<typ>#V=<wariant>#I=<wersja>#R=NR.top`, właściwości `$reference`,
    `$supplier`, `$matter`, `$Variant=…;$Code=…`.

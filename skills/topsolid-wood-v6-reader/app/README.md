@@ -13,5 +13,6 @@ Wyjście:
 
 Reguły: `../REGULY_OKUCIA_BOM.md`, format plików: `../FORMAT_TOP_V6.md`.
 
-Walidacja (projekt 256): 41/41 formatek, materiały i okleiny zgodne z CSV TopSolid; 2 fronty z poziomym usłojeniem
-mają zamienione DL/SZER (kierunek słojów jeszcze nieodczytany z pliku — patrz arkusz „Uwagi”).
+Walidacja względem CSV z TopSolid: 256 — 41/41, 242 — 23/23, 243 — 74/74 formatek (indeks, nazwa, wymiary, materiał, okleiny),
+lakier 243 = 19,35 m² → 6,5 kg. Różnice celowe: grubości zamiast dat, cokół P oklejany dookoła, lakierowane → PCV_2MM,
+„HDF biały” → HDF_03_BIAŁY. Formatki bez ramy rozkroju (np. DF w 242) mają DL/SZER z reguły i są wypisane w „Uwagach”.
