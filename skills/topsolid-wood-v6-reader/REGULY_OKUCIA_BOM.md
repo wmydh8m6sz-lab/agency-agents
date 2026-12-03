@@ -5,10 +5,11 @@
 ## BOM do formatyzacji (format CSV z TopSolid, `;`, cp1250)
 Kolumny: NAZWA;INDEKS_ELEMENTU;KOLEKCJA;NAZWA_PRODUKTU;KOMENTARZ;DL;SZER;GR;MATERIAL;ILOSC;SLOJE;OB1;OB2;OB3;OB4;DLN;SZERN;CAM_FILE_NAME;CAM_FILE_NAME2
 - NAZWA = `<OZN>_<INDEKS>_A`, KOLEKCJA = `<OZN> `, NAZWA_PRODUKTU = `TK<tydzień>_<nr projektu>`.
-- TK = tydzień kalendarzowy nadawany przez projektanta (256: utworzono 09/11/2026 → ISO tydz. 46 = TK46).
+- TK = tydzień kalendarzowy nadawany przez projektanta; aplikacja tylko podpowiada (256: utworzono 09/11/2026 → ISO tydz. 46 = TK46).
 - ILOSC = 1 (każdy element osobno), SLOJE = TAK, DLN/SZERN = DL/SZER.
 - **Okleiny (potwierdzone przez użytkownika):** CC_T, CC_P → OB1 (jedna długa krawędź); HDF i DOL (dna) → brak;
-  reszta → OB1–OB4 dookoła. W 242 cokół P ma tylko OB1 (do potwierdzenia jako reguła).
+  reszta (w tym cokół P) → OB1–OB4 dookoła (potwierdzone; CSV 242 z P tylko OB1 traktujemy jako wyjątek/błąd).
+- 243: fronty FR z MDF_18_L (lakierowane) — bez okleiny; blenda MDF_18_L → PCV_2MM dookoła; listwa blendy → 3 krawędzie.
 - Okleina = PCV_1MM_1; materiał: `ED <dekor> 18` dla płyt dekoracyjnych 18 mm (PU1802, U504…), `HDF_03_<kolor>`, `MDF_10_L`.
 - Uwaga: w CSV 242 grubości 3 i 10 mm są uszkodzone jako daty („1.03.2000”, „1.10.2000”) — aplikacja ma pisać liczby.
 
@@ -38,3 +39,10 @@ DRZWICZKI, UCHWYTY, KOŁKI POD ŁĄCZNIK, ŁĄCZNIK MINIFIX, PROWADNIK H3/BLIŹN
 | Kołek 8×35 | 86 | 74 (ręcznie; formuła 50) | 36 | 20 |
 | Rafix | 36 | 36 | 8 | 0 |
 | Przelotka 80×80 | 6 | 5 | – | – |
+
+## Projekt 243 — arkusz zgodny z modelem
+Model (tabela z rysunku): mimośród 143, trzpień 143, Rafix20 90, 173l8100 30, dowel 153, drążek 5, uchwyt 6.
+Arkusz: złączka 143 (=11×3+2 + 18 ścianek×6), trzpień 143, Rafix 90, 173L8100 30, zawias 71B3550 30, kołek 166.
+Wniosek roboczy: blok J–N służy do dopasowania arkusza do ilości z modelu (poprawki +2/+3).
+Lakier 243: materiał MDF_18_L = do lakieru (kolor z notatki rysunku: NCS S 2005-Y60, G25);
+FR 6 szt. 17,32 m² (2 strony) + 0,67 m² obrzeży, blenda 4 szt. 1,04 m² + 0,32 m²; razem 19,35 m².
