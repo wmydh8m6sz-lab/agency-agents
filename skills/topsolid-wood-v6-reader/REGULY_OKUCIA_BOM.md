@@ -46,6 +46,12 @@ wkręt 4×16 nóżki = 4×(poz.74–75) + 3×(poz.83–85).
 Model: MIMOSROD 58 (boki + szuflady), TRZPIEN 58, podwójny 6 → **złączki = MIMOSROD + 2 × podwójny = 70**,
 trzpienie pojedyncze = TRZPIEN = 58, podwójne = 6. Dawny arkusz (54/42) pomijał szuflady.
 
+## Zaślepki, kołki, przelotki (potwierdzone przez użytkownika)
+- Zaślepka Minifix = liczba złączek (decyzja magazynowa: wyprzedać zapas).
+- Kołek 8×35 (256): 6/bok + 8/szuflada + 4/łączenie blatów + 4/plecy 18 mm (+ 4/cokół z arkusza) = 90.
+  Aplikacja bierze max(model, formuła): 256 → 90 (model 86), 242 → 36 (=model), 243 → 153 (model; formuła 132).
+- Przelotki: z modelu — 256: 6 × 80×80 (plecy) + 4 × 51×180 (blaty).
+
 ## Rozbieżności model ↔ arkusz (do wyjaśnienia)
 | | 256 model | 256 arkusz | 242 model | 242 arkusz |
 |---|---|---|---|---|

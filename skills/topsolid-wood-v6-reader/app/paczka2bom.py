@@ -236,7 +236,18 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     if q[4]:   # łączenie blatów: każdy trzpień podwójny łączy 2 złączki, których nie ma wśród mimośrodów modelu
         add(1, 2 * q[4], f"model + 2 × trzpień podwójny ({q[4]}) — łączenie blatów")
     if q[1]:
-        add(3, max(q[1] - 3 * n_cokol, 0), f"formuła: złączki − 3×cokół({n_cokol})")
+        add(3, q[1], "= złączki (decyzja: zaślepka do każdej złączki)")
+    # kołki 8×35: formuła użytkownika (256) jako minimum; model bywa niepełny, ale może zawierać więcej (blendy, listwy)
+    cnt = Counter(e.designation for e in panels)
+    backs18 = sum(1 for e in panels if e.designation == "B" and e.thickness >= 16)
+    drawers, joints = q[21] + q[22], q[4] // 3
+    f_dowel = 6 * (cnt["OP"] + cnt["MP"]) + 8 * drawers + 4 * joints + 4 * backs18 + 4 * n_cokol
+    if f_dowel or q[18]:
+        model_dowel = q[18]
+        q[18] = 0
+        add(18, max(model_dowel, f_dowel), f"max(model {model_dowel}, formuła {f_dowel})")
+        uwagi.append(f"Kołki 8×35: model {model_dowel}, formuła {f_dowel} = 6×boki({cnt['OP'] + cnt['MP']}) + 8×szuflady({drawers})"
+                     f" + 4×łączenia blatów({joints}) + 4×plecy 18 mm({backs18}) + 4×cokoły({n_cokol}) → wzięto większą")
     pairs = q[21] + q[22]
     if pairs:
         add(34, 2 * pairs, "formuła: 2 × para prowadnic")
