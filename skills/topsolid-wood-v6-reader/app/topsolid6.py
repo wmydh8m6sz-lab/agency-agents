@@ -120,6 +120,7 @@ class Element:
     designation: str = ""
     has_bom: bool = False
     box: tuple | None = None  # (dx, dy, dz) mm in assembly frame
+    pocket: bool = False      # operacja kieszeni (frez) w rekordzie — ramka na froncie frezowanym
     grain_axis: int | None = None  # 0/1/2 = X/Y/Z złożenia; oś X ramy rozkroju (= kierunek DL)
     props: list = field(default_factory=list)
 
@@ -184,6 +185,19 @@ def assign_grain(raw: bytes, strs, panels: list[Element]) -> None:
         if k >= 0 and frames[k] > prev:
             e.grain_axis = _frame_x_axis(raw, frames[k])
         prev = e.offset
+
+
+def mark_pockets(strs, elems: list[Element], panels: list[Element]) -> None:
+    """Frezowanie frontu (ramka) = $pocket_machining_property w rekordzie formatki lub tuż przed nim
+    (243: 6/6 frontów frezowanych; 256, 242: 0 frontów gładkich)."""
+    eo = sorted(e.offset for e in elems)
+    po = [o for o, t in strs if t.startswith("$pocket_machining_property")]
+    for e in panels:
+        k = bisect.bisect_left(eo, e.offset)
+        start = eo[k - 1] if k > 0 else 0
+        end = eo[k + 1] if k + 1 < len(eo) else float("inf")
+        i = bisect.bisect_left(po, start)
+        e.pocket = i < len(po) and po[i] < end
 
 
 def creation_date(strs) -> str | None:

@@ -82,4 +82,10 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
   szary metaliczny, brązowy, kremowy); brak reguły → niklowany + uwaga.
 - Lakier: mat/półmat (np. G25) 3 m²/kg, połysk 2 m²/kg; zamówienie w górę co 0,5 kg; katalizator 50 %, rozpuszczalnik 20 %;
   baza biała/bezbarwna wg RAL (NCS — do uzupełnienia); RAL 9005 i 9003 na stanie (nie zamawiać).
-- UWAGA: w lakiery.py „G25” = półmat. Reguła „front frezowany = kod G.. w opisie” jest więc do zweryfikowania.
+- „G25” = półmat (stopień połysku), NIE frez.
+- Front frezowany: na rysunku ramka na froncie; w modelu operacja kieszeni `$pocket_machining_property` w rekordzie frontu
+  (243: 6/6 FR; 256, 242: 0 frontów gładkich). Frezowany → bez okleiny; gładki lakierowany → PCV_2MM.
+- Dekory itodi PU1802, U504, U702 → zaślepki CZARNE, Rafix CZARNY (użytkownik). Zaślepki jasno-/ciemnoszare: sam kolor, bez kodu.
+- NCS S 2005-Y60 → baza biała.
+- Prowadnice Tandem: Łukasz wierci fi5 → EUROWKRĘT 6×8 (w IMOS fi3 + wkręt 3,5×16); ilość na parę wg długości
+  (270:8, 300:6, 350:6, 400:8, 450:8, 500:6, 550:6, 600:8 — tabela z lista_okuc.py).

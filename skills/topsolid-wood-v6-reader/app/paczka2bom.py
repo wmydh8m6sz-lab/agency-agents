@@ -28,7 +28,7 @@ import topsolid6 as ts  # noqa: E402
 CFG = Path(__file__).resolve().parent / "config"
 DRAWER = {"BOKI", "CC_P", "CC_T", "DOL"}
 FRONTS = {"FR", "DF", "DRZWI", "FRONT"}
-FREZ = re.compile(r"(?i)\bG\d{1,3}\b|frez")      # kod wzoru frezu na froncie, np. „G25”
+FREZ = re.compile(r"(?i)frez")                  # słowo w opisie; główny sygnał to ramka (pocket) w modelu
 ONE_LONG_EDGE = {"CC_P", "CC_T"}
 NO_EDGE = {"DOL"}
 THREE_EDGES = {"listwa blendy"}
@@ -164,8 +164,9 @@ def _material_model(e, main_decor: str | None, note: str | None) -> str:
 
 
 def is_milled_front(e) -> bool:
-    """Front lakierowany frezowany (kod wzoru frezu w opisie) — bez okleiny. Gładki lakierowany → PCV_2MM."""
-    return e.designation.upper() in FRONTS and bool(FREZ.search(e.finish or ""))
+    """Front frezowany (ramka = operacja kieszeni w modelu) — bez okleiny. Gładki lakierowany → PCV_2MM.
+    „G25” to stopień połysku (półmat), nie frez."""
+    return e.designation.upper() in FRONTS and (e.pocket or bool(FREZ.search(e.finish or "")))
 
 
 def edges(des: str, lacq: bool, t: float, milled: bool = False):
@@ -229,7 +230,7 @@ ZASL = {"biała": ("MINIFIX 15 ZAŚLEPKA BIAŁA", "262.24.751"), "jasnoszara": (
         "ciemnoszara": ("MINIFIX 15 ZAŚLEPKA CIEMNOSZARA", ""), "czarna": ("MINIFIX 15 ZAŚLEPKA CZARNA", "262.24.359")}
 G_ZASL = 0.25
 ZASL_KOL = [("biała", r"W ?1000|W ?1100|8685|MPX CPL Weiss|MEL Weiss|RAL[ -]?90(03|10|16|01|02)|RAL[ -]?1019|biel|bia[łl]|bielon"),
-            ("czarna", r"U ?899|RAL[ -]?(9005|8022|5021)|czarn"),
+            ("czarna", r"PU ?1802|U ?504|U ?702|U ?899|RAL[ -]?(9005|8022|5021)|czarn"),
             ("jasnoszara", r"U ?775|U ?732|U ?156|U ?216|U ?211|RAL[ -]?70(44|47|32|36)|buk|d[ąa]b natur|H ?3395|H ?3165|RAL[ -]?(5024|6019|6034|1015)"),
             ("ciemnoszara", r"U ?960|U ?604|U ?335|RAL[ -]?70(16|24|01)|H ?3734|H ?3043|mahoń|RAL[ -]?(5001|5007|5014|6021|4010|3031|2003|1023)")]
 R_ = r"RAL[ -]?"
@@ -240,15 +241,17 @@ RAFIX_REG = [("niklowany", r"^\s*(Fornir|D[ąa]b|Buk|Klon|Orzech|Jesion|Mahoń)"
              ("brązowy", r"H ?3734|" + R_ + r"80\d\d"),
              ("kremowy", r"D[ąa]b bia|H ?3165|H ?3395|U ?211|U ?156|" + R_ + r"(9001|1021|1006)"),
              ("szary metaliczny", r"U ?732|U ?502|U ?604|" + R_ + r"(7032|7035|7047|5024)"),
-             ("czarny", r"U ?899|" + R_ + r"(9005|9004|7016)"),
+             ("czarny", r"PU ?1802|U ?504|U ?702|U ?899|" + R_ + r"(9005|9004|7016)"),
              ("biały", r"W ?1000|W ?1100|8685|U ?775|" + R_ + r"(9003|9010|9016|1019)|Multipleks bia|MDF bia|Bia[łl]y|Biel"),
              ("niklowany", r"U ?960|RAL")]
 # lakier
+WKR_TABELA = {270: 8, 300: 6, 350: 6, 400: 8, 450: 8, 500: 6, 550: 6, 600: 8}   # wkręty na parę prowadnic (lista_okuc.py)
 WYDAJ = {"M": 3.0, "HG": 2.0}                 # m²/kg: mat/półmat (np. G25) 3, połysk 2
 NA_STANIE = {"9005", "9003"}                  # RAL na stanie — nie zamawiamy
 KATALIZATOR, ROZPUSZCZALNIK, KROK_KG = 0.50, 0.20, 0.5
 BAZA_BIALA = {"9001", "9002", "9003", "9005", "9010", "9016", "7009", "7016", "7024", "7032", "7044", "7047", "1019", "4009",
               "5014", "6019", "6021", "6034"}
+NCS_BAZA = {"S 2005-Y60": "biała"}
 BAZA_BEZB = {"1016", "1018", "1021", "3003", "3004", "3016", "3028", "5003", "6004", "6011", "6039"}
 
 
@@ -300,9 +303,6 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
             over[lp_r] = RAFIX[rk]
             if rdef:
                 uwagi.append(f"Rafix: dekor korpusu „{korpus}” nie ma reguły koloru — przyjęto NIKLOWANY, sprawdź")
-            m_nik = any("RAFIX" in c.upper() and "NIKIEL" in c.upper() for c in codes)
-            if m_nik and rk != "niklowany":
-                uwagi.append(f"Rafix: w modelu nikiel, reguła korpusu daje „{rk}” — wzięto regułę")
             add(8, n, "model (trzpień do Rafix)")
         elif "DOWEL" in u or "KOŁEK" in u or "KOLEK" in u:
             add(18, n, "model")
@@ -366,8 +366,6 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
         over[3] = (ZASL[zk][0], ZASL[zk][1], G_ZASL)
         if zdef:
             uwagi.append(f"Zaślepki: dekor korpusu „{korpus}” nie ma reguły koloru — przyjęto CIEMNOSZARĄ, sprawdź")
-        if not ZASL[zk][1]:
-            uwagi.append(f"Zaślepka {zk}: brak kodu Häfele w regułach — uzupełnij")
     # kołki 8×35: formuła użytkownika (256) jako minimum; model bywa niepełny, ale może zawierać więcej (blendy, listwy)
     cnt = Counter(e.designation for e in panels)
     backs18 = sum(1 for e in panels if e.designation == "B" and e.thickness >= 16)
@@ -384,7 +382,9 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     pairs = q[21] + q[22]
     if pairs:
         add(34, 2 * pairs, "formuła: 2 × para prowadnic")
-        add(39, 6 * pairs, "formuła: 6 × para prowadnic")
+        n_eu = sum(WKR_TABELA.get(int(extra[lp][2:]), 6) * q[lp] for lp in (21, 22) if q[lp] and lp in extra) or 6 * pairs
+        add(39, n_eu, "Łukasz wierci fi5 pod prowadnice → eurowkręt 6×8 (IMOS: fi3 + 3,5×16); ilość wg długości prowadnicy")
+        over[39] = ("EUROWKRĘT 6X8 (prowadnice)", "", None)
     small_handles = sum(q[lp] for lp in range(51, 60))
     screws = 2 * q[10] + 2 * sum(q[lp] for lp in range(26, 32)) + 2 * small_handles
     if screws:
@@ -456,7 +456,7 @@ def build_lacquer(bom, notes):
     if system == "RAL":
         baza = "biała" if kod in BAZA_BIALA else "bezbarwna" if kod in BAZA_BEZB else "bezbarwna ?"
     else:
-        baza = "? (NCS — dopisz bazę)" if system == "NCS" else "?"
+        baza = NCS_BAZA.get(kod, "? (NCS — dopisz bazę w NCS_BAZA)") if system == "NCS" else "?"
     kg = tot / WYDAJ[wyk]
     na_stanie = system == "RAL" and kod in NA_STANIE
     zam = 0.0 if na_stanie else math.ceil(kg / KROK_KG - 1e-9) * KROK_KG
@@ -545,8 +545,10 @@ def main() -> int:
         des_map, hw, notes = ts.dft_tables(ts.dft_texts(dft_raw)) if dft else ({}, [], [])
         parts = ts.parts_table(top_raw)
         codes = sorted({t for _, t in top_str if t.startswith("$Variant=")})
-        panels = ts.panel_elements(ts.elements(top_raw, top_str), des_map, [h for h, _ in hw])
+        ts_elems = ts.elements(top_raw, top_str)
+        panels = ts.panel_elements(ts_elems, des_map, [h for h, _ in hw])
         ts.assign_grain(top_raw, top_str, panels)
+        ts.mark_pockets(top_str, ts_elems, panels)
 
     tk = a.tk
     cdate = ts.creation_date(top_str)
