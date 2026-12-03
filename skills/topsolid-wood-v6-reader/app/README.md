@@ -8,13 +8,15 @@
    Tydzień TK jest podpowiadany z daty projektu; inny podasz z wiersza poleceń: `py paczka2bom.py 256.zip --tk 47`.
 
 ```
-pip install numpy openpyxl
+pip install numpy openpyxl reportlab pillow
 python paczka2bom.py 256.zip [--tk 46] [--out wyniki]
 ```
 Wejście: zip „Pack and Go” od projektanta (albo rozpakowany folder z `toc.dat`). Pliki źródłowe są tylko czytane.
 
 Wyjście:
 - `TK<tk>_<projekt>.CSV` — BOM do formatyzacji (układ eksportu TopSolid, `;`, cp1250),
+- `TK<tk>_<projekt>_OKUCIA.pdf` — lista okuć w układzie „Akcesoria” z IMOS (zdjęcia z folderu `zdjecia/`, nazwa pliku = kod
+  okucia, logo `_LOGO.jpg`; folder nie jest w repozytorium — dostarczany razem z aplikacją),
 - `TK<tk>_<projekt>_OKUCIA.xlsx` — arkusze „Okucia” (katalog `config/katalog_okuc.json`, wagi, waga paczki),
   „Lakier” (m², kg) i „Uwagi” (notatki z rysunku + rzeczy do sprawdzenia).
 

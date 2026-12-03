@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import topsolid6 as ts  # noqa: E402
 
 CFG = Path(__file__).resolve().parent / "config"
+ZDJECIA = Path(__file__).resolve().parent / "zdjecia"   # zdjęcia okuć (nazwa pliku = kod) + _LOGO
 DRAWER = {"BOKI", "CC_P", "CC_T", "DOL"}
 FRONTS = {"FR", "DF", "DRZWI", "FRONT"}
 FREZ = re.compile(r"(?i)frez")                  # słowo w opisie; główny sygnał to ramka (pocket) w modelu
@@ -278,6 +279,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     notes_l = " ".join(notes).lower()
     korpus = korpus_text(notes, panels)
     over = {}                                   # lp -> (nazwa, kod, waga) zamiast katalogu
+    prod = {39: ""}                             # lp -> producent zamiast katalogu
     tipon = any(re.search(r"(?i)tip.?on", n) for n, _ in hw) or "push to open" in notes_l
     n_cokol = sum(1 for e in panels if e.designation == "P")
 
@@ -386,11 +388,14 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
         add(39, n_eu, "Łukasz wierci fi5 pod prowadnice → eurowkręt 6×8 (IMOS: fi3 + 3,5×16); ilość wg długości prowadnicy")
         over[39] = ("EUROWKRĘT 6X8 (prowadnice)", "", None)
     small_handles = sum(q[lp] for lp in range(51, 60))
-    screws = 2 * q[10] + 2 * sum(q[lp] for lp in range(26, 32)) + 2 * small_handles
-    if screws:
-        add(36, screws, "formuła: 2×(adaptery TIP-ON + zawiasy + uchwyty)")
-    if 42 in q:
-        add(36, 2 * q[42], "formuła: + 2 × poz. 42")
+    screws = 2 * q[10] + 2 * sum(q[lp] for lp in range(26, 32))
+    if screws:   # zawiasy i TIP-ON: wkręt 3,5×16 (jak w IMOS, 017.35.637)
+        add(36, screws, "2 × (zawiasy + adaptery TIP-ON)")
+        over[36] = ("WKRĘT 3,5X16 (zawiasy, TIP-ON)", "017.35.637", 1.0)
+        prod[36] = "Häfele"
+    h_screws = 2 * small_handles + 2 * q[42]
+    if h_screws:
+        add(35, h_screws, "2 × (uchwyty + poz. 42)")
     legs = 2 * (q[73] + q[86]) + 3 * sum(q[lp] for lp in range(76, 81)) + q[81] + q[82]
     if legs:
         add(46, legs, "formuła: nóżki (2×poz.73,86 + 3×poz.76–80 + poz.81–82)")
@@ -412,8 +417,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
         c = dict(c)
         if lp in over:
             c["nazwa"], c["kod"], w = over[lp]
-            if lp == 39:
-                c["producent"] = ""
+        if lp in prod:
+            c["producent"] = prod[lp]
         if lp in tandem_w and lp in extra:
             w = tandem_w[lp].get(int(extra[lp][2:]), w)
         if lp == 49 and lp in extra:
@@ -529,6 +534,13 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
         wu.append([u])
     wu.column_dimensions["A"].width = 110
     wb.save(out / f"{stem}_OKUCIA.xlsx")
+    try:
+        from pdf_okucia import write_pdf
+        tk, _, proj = stem.partition("_")
+        u_ok = [u for u in uwagi if not u.startswith(("TK", "Materiał", "Kierunek", "Oznaczenie", "BRAK MATERIAŁU"))]
+        write_pdf(out / f"{stem}_OKUCIA.pdf", stem, proj, tk, [r for r in hw_rows if r["ilosc"]], weight, u_ok, ZDJECIA)
+    except ImportError as ex:
+        print(f"PDF okuć pominięty (brak biblioteki: {ex.name}) — pip install reportlab pillow")
 
 
 def main() -> int:

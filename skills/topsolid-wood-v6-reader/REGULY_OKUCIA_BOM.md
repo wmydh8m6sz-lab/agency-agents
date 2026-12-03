@@ -89,3 +89,6 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - NCS S 2005-Y60 → baza biała.
 - Prowadnice Tandem: Łukasz wierci fi5 → EUROWKRĘT 6×8 (w IMOS fi3 + wkręt 3,5×16); ilość na parę wg długości
   (270:8, 300:6, 350:6, 400:8, 450:8, 500:6, 550:6, 600:8 — tabela z lista_okuc.py).
+- Wkręty do zawiasów i adapterów TIP-ON: **3,5×16 (017.35.637)**, 2 na zawias i 2 na adapter (jak w IMOS).
+  Wkręty 4×16 tylko do uchwytów (2/uchwyt) i nóżek.
+- Lista okuć w PDF w układzie IMOS „Akcesoria” (pdf_okucia.py).

@@ -11,7 +11,7 @@ if not exist "%HERE%paczka2bom.py" (
   exit /b
 )
 where py >nul 2>nul && (set "PY=py -3") || (set "PY=python")
-%PY% -c "import numpy, openpyxl" 2>nul || %PY% -m pip install --user numpy openpyxl
+%PY% -c "import numpy, openpyxl, reportlab, PIL" 2>nul || %PY% -m pip install --user numpy openpyxl reportlab pillow
 if "%~1"=="" (
   echo Przeciagnij paczke zip albo folder na plik uruchom.bat
   pause
