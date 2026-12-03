@@ -233,6 +233,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
             add(44, r["NB_OCCURRENCES"], "model (tabela części)")
 
     # pozycje pochodne (formuły z arkusza itodi)
+    if q[4]:   # łączenie blatów: każdy trzpień podwójny łączy 2 złączki, których nie ma wśród mimośrodów modelu
+        add(1, 2 * q[4], f"model + 2 × trzpień podwójny ({q[4]}) — łączenie blatów")
     if q[1]:
         add(3, max(q[1] - 3 * n_cokol, 0), f"formuła: złączki − 3×cokół({n_cokol})")
     pairs = q[21] + q[22]
@@ -252,9 +254,6 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     legs_screws = 4 * (q[74] + q[75]) + 3 * sum(q[lp] for lp in range(83, 86))
     if legs_screws:
         add(35, legs_screws, "formuła: 4×poz.74–75 + 3×poz.83–85")
-    if q[4] and q[2]:
-        uwagi.append(f"Trzpienie Minifix z modelu: {q[2]} pojedynczych + {q[4]} podwójnych; dawny arkusz odejmował "
-                     f"2× podwójny od pojedynczych (wyszłoby {q[2] - 2 * q[4]}) — sprawdź")
     add(87, 1, "stała")
 
     tandem_w = {21: {250: 1390, 270: 805, 300: 870, 350: 978, 400: 1108, 450: 1208, 500: 1316, 550: 1425},

@@ -41,6 +41,11 @@ zaślepka = złączki − 3×cokół; trzpień Rafix = Rafix; Rafix NIKIEL, gdy 
 mufa M8 = wkręt M6 = 2×(poz.73, 86) + 3×(poz.76–80) + poz.81–82 (np. nóżki NS-45: 10 → 30);
 wkręt 4×16 nóżki = 4×(poz.74–75) + 3×(poz.83–85).
 
+## Minifix (potwierdzone przez użytkownika na 256)
+256: 7 boków × 6 + 2 szuflady × 8 + 2 łączenia blatów × 6 (po 3 trzpienie podwójne).
+Model: MIMOSROD 58 (boki + szuflady), TRZPIEN 58, podwójny 6 → **złączki = MIMOSROD + 2 × podwójny = 70**,
+trzpienie pojedyncze = TRZPIEN = 58, podwójne = 6. Dawny arkusz (54/42) pomijał szuflady.
+
 ## Rozbieżności model ↔ arkusz (do wyjaśnienia)
 | | 256 model | 256 arkusz | 242 model | 242 arkusz |
 |---|---|---|---|---|
