@@ -49,7 +49,8 @@ trzpienie pojedyncze = TRZPIEN = 58, podwójne = 6. Dawny arkusz (54/42) pomija�
 ## Zaślepki, kołki, przelotki (potwierdzone przez użytkownika)
 - Zaślepka Minifix = liczba złączek (decyzja magazynowa: wyprzedać zapas).
 - Kołek 8×35 (256): 6/bok + 8/szuflada + 4/łączenie blatów + 4/plecy 18 mm (+ 4/cokół z arkusza) = 90.
-  Aplikacja bierze max(model, formuła): 256 → 90 (model 86), 242 → 36 (=model), 243 → 153 (model; formuła 132).
+  243 (użytkownik): 4/cokół, 6/bok (wieniec w tym), blendy 21 szt. → listwa blendy: round(L/400) kołków (2560→6, 2300→6, 1150→3).
+  Aplikacja bierze max(model, formuła): 256 → 90 (model 86), 242 → 36, 243 → 153 (= model = formuła).
 - Przelotki: z modelu — 256: 6 × 80×80 (plecy) + 4 × 51×180 (blaty).
 
 ## Rozbieżności model ↔ arkusz (do wyjaśnienia)

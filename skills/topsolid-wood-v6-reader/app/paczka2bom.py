@@ -241,13 +241,15 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
     cnt = Counter(e.designation for e in panels)
     backs18 = sum(1 for e in panels if e.designation == "B" and e.thickness >= 16)
     drawers, joints = q[21] + q[22], q[4] // 3
-    f_dowel = 6 * (cnt["OP"] + cnt["MP"]) + 8 * drawers + 4 * joints + 4 * backs18 + 4 * n_cokol
+    blend = sum(max(1, round(max(e.box) / 400)) for e in panels if e.designation.lower() == "listwa blendy")
+    f_dowel = 6 * (cnt["OP"] + cnt["MP"]) + 8 * drawers + 4 * joints + 4 * backs18 + 4 * n_cokol + blend
     if f_dowel or q[18]:
         model_dowel = q[18]
         q[18] = 0
         add(18, max(model_dowel, f_dowel), f"max(model {model_dowel}, formuła {f_dowel})")
         uwagi.append(f"Kołki 8×35: model {model_dowel}, formuła {f_dowel} = 6×boki({cnt['OP'] + cnt['MP']}) + 8×szuflady({drawers})"
-                     f" + 4×łączenia blatów({joints}) + 4×plecy 18 mm({backs18}) + 4×cokoły({n_cokol}) → wzięto większą")
+                     f" + 4×łączenia blatów({joints}) + 4×plecy 18 mm({backs18}) + 4×cokoły({n_cokol})"
+                     f" + blendy co ~40 cm({blend}) → wzięto większą")
     pairs = q[21] + q[22]
     if pairs:
         add(34, 2 * pairs, "formuła: 2 × para prowadnic")
