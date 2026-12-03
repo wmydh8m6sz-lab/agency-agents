@@ -13,9 +13,11 @@ Kolumny: NAZWA;INDEKS_ELEMENTU;KOLEKCJA;NAZWA_PRODUKTU;KOMENTARZ;DL;SZER;GR;MATE
 - Okleina = PCV_1MM_1; materiał: `ED <dekor> 18` dla płyt dekoracyjnych 18 mm (PU1802, U504…), `HDF_03_<kolor>`, `MDF_10_L`.
 - Uwaga: w CSV 242 grubości 3 i 10 mm są uszkodzone jako daty („1.03.2000”, „1.10.2000”) — aplikacja ma pisać liczby.
 
-## Lakier
+## Lakier (potwierdzone przez użytkownika)
 Opis na rysunku w notatce materiałowej, np. 243: „fronty i blendy: MDF NCS S 2005-Y60, G25”.
-Lakierowane = elementy z grup wskazanych w notatce (fronty, blendy) gdy materiał to MDF + kolor NCS/RAL.
+Lakierowane = surowe MDF bez dekoru (materiał MDF_<gr>_L) lub kolor NCS/RAL.
+- lakierujemy **dwustronnie + krawędzie**; wydajność **1 kg ≈ 3 m²**,
+- elementy lakierowane mają okleinę **PCV_2MM** dookoła.
 
 ## Arkusz okuć — zrekonstruowana logika (kolumny J–N „RODZAJ”)
 Dane wejściowe: COKÓŁ (liczba cokołów), WANDE (liczba ścianek), ILOŚĆ/SZT dla MINIFIX i KOŁEK,
@@ -30,6 +32,12 @@ DRZWICZKI, UCHWYTY, KOŁKI POD ŁĄCZNIK, ŁĄCZNIK MINIFIX, PROWADNIK H3/BLIŹN
 - Wkręt 4×16 = adapter TIP-ON×2 + zawiasy×2 + kątownik×2 + uchwyty×2
 - Waga: waga jednostkowa × ilość; prowadnice Tandem wg długości (tabela IFS); opakowanie wg liczby paczek.
 - Zawiasy: wpuszczane + TIP-ON → 70T3750.TL (bez sprężyny); nakładane z BM → 71B3550.
+
+## Ilości okuć: obowiązuje model (potwierdzone: „powinno być 30 minifix” w 242)
+Aplikacja bierze ilości z tabeli NAZWA/ILOŚĆ rysunku i z tabeli części `.top`, a pozycje pochodne liczy formułami arkusza:
+zaślepka = złączki − 3×cokół; trzpień Rafix = Rafix; Rafix NIKIEL, gdy `$Code=` komponentu zawiera „Nikiel”;
+mufa M8 = wkręt M6 = 2×(poz.73, 86) + 3×(poz.76–80) + poz.81–82 (np. nóżki NS-45: 10 → 30);
+wkręt 4×16 nóżki = 4×(poz.74–75) + 3×(poz.83–85).
 
 ## Rozbieżności model ↔ arkusz (do wyjaśnienia)
 | | 256 model | 256 arkusz | 242 model | 242 arkusz |

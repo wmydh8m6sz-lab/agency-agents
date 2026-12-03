@@ -1,0 +1,698 @@
+[
+ {
+  "lp": 1,
+  "wiersz": 4,
+  "nazwa": "MINIFIX 15 ZŁĄCZKA SUROWA BEZ KOŁNIERZA",
+  "kod": "262.26.034",
+  "producent": "HÄFELE",
+  "waga_g": 4.51
+ },
+ {
+  "lp": 2,
+  "wiersz": 5,
+  "nazwa": "MINIFIX 15 TRZPIEŃ B24/5/11",
+  "kod": "262.27.970",
+  "producent": "HÄFELE",
+  "waga_g": 3.65
+ },
+ {
+  "lp": 3,
+  "wiersz": 6,
+  "nazwa": "MINIFIX 15 ZAŚLEPKA",
+  "kod": "262.24.763",
+  "producent": "HÄFELE",
+  "waga_g": 0.26
+ },
+ {
+  "lp": 4,
+  "wiersz": 7,
+  "nazwa": "MINIFIX 15TRZPIEŃ PODWÓJNY B34 SUROWY",
+  "kod": "262.28.286",
+  "producent": "HÄFELE",
+  "waga_g": 16.0
+ },
+ {
+  "lp": 5,
+  "wiersz": 8,
+  "nazwa": "RAFIX 20 ZŁĄCZKA BIAŁA 7/16",
+  "kod": "263.10.703",
+  "producent": "HÄFELE",
+  "waga_g": 5.38
+ },
+ {
+  "lp": 6,
+  "wiersz": 9,
+  "nazwa": "RAFIX 20 ZŁĄCZKA NIKIEL 7/16",
+  "kod": "263.11.703",
+  "producent": "HÄFELE",
+  "waga_g": 13.3
+ },
+ {
+  "lp": 7,
+  "wiersz": 10,
+  "nazwa": "RAFIX 20 ZAŚLEPKA BIAŁA",
+  "kod": "263.59.730",
+  "producent": "HÄFELE",
+  "waga_g": 0.26
+ },
+ {
+  "lp": 8,
+  "wiersz": 11,
+  "nazwa": "RAFIX 20 TRZPIEŃ L7.5 mm",
+  "kod": "263.20.131",
+  "producent": "HÄFELE",
+  "waga_g": 2.09
+ },
+ {
+  "lp": 9,
+  "wiersz": 12,
+  "nazwa": "Tip-ON długi",
+  "kod": "356.04.704",
+  "producent": "HÄFELE",
+  "waga_g": 14.0
+ },
+ {
+  "lp": 10,
+  "wiersz": 13,
+  "nazwa": "Tip-ON adapter",
+  "kod": "356.04.712",
+  "producent": "HÄFELE",
+  "waga_g": 8.0
+ },
+ {
+  "lp": 11,
+  "wiersz": 14,
+  "nazwa": "ZAWIESZKA ścianki bocznej PRAWA sz.12 mm",
+  "kod": "290.54.900",
+  "producent": "HÄFELE",
+  "waga_g": 0.0
+ },
+ {
+  "lp": 12,
+  "wiersz": 15,
+  "nazwa": "ZAWIESZKA ścianki bocznej LEWA sz.12 mm",
+  "kod": "290.54.901",
+  "producent": "HÄFELE",
+  "waga_g": 0.0
+ },
+ {
+  "lp": 13,
+  "wiersz": 16,
+  "nazwa": "PŁYTKA montażowa zawieszki, sz. 12 mm",
+  "kod": "290.54.909",
+  "producent": "HÄFELE",
+  "waga_g": 14.8
+ },
+ {
+  "lp": 14,
+  "wiersz": 17,
+  "nazwa": "ZAWIESZKA szafki L63 / B12 / F8.3",
+  "kod": "262.47.049",
+  "producent": "HÄFELE",
+  "waga_g": null
+ },
+ {
+  "lp": 15,
+  "wiersz": 18,
+  "nazwa": "PODPÓRKA półki TITAN 1",
+  "kod": "79713",
+  "producent": "HETTICH",
+  "waga_g": null
+ },
+ {
+  "lp": 16,
+  "wiersz": 19,
+  "nazwa": "ZAŚLEPKA Ø 10",
+  "kod": "045.00.743",
+  "producent": "HÄFELE",
+  "waga_g": 0.26
+ },
+ {
+  "lp": 17,
+  "wiersz": 20,
+  "nazwa": "REGULATOR wys. Cokołu",
+  "kod": "637.24.025",
+  "producent": "HÄFELE",
+  "waga_g": 0.0
+ },
+ {
+  "lp": 18,
+  "wiersz": 21,
+  "nazwa": "KOŁEK RYFLOWANY 8x35",
+  "kod": "",
+  "producent": "",
+  "waga_g": 0.72
+ },
+ {
+  "lp": 19,
+  "wiersz": 22,
+  "nazwa": "SEKURA",
+  "kod": "282.24.720",
+  "producent": "HÄFELE",
+  "waga_g": 2.58
+ },
+ {
+  "lp": 21,
+  "wiersz": 23,
+  "nazwa": "PROWADNICA Tandem - TIP-ON",
+  "kod": "",
+  "producent": "BLUM",
+  "waga_g": null
+ },
+ {
+  "lp": 22,
+  "wiersz": 25,
+  "nazwa": "PROWADNICA Tandem - BM",
+  "kod": "",
+  "producent": "BLUM",
+  "waga_g": null
+ },
+ {
+  "lp": 23,
+  "wiersz": 27,
+  "nazwa": "SYNCHRONIZACJA TANDEM",
+  "kod": "",
+  "producent": "BLUM",
+  "waga_g": null
+ },
+ {
+  "lp": 24,
+  "wiersz": 28,
+  "nazwa": "PROWADNIK KRZYŻ. H0 Z EUROWKRĘTEM",
+  "kod": "173L8100",
+  "producent": "BLUM",
+  "waga_g": 30.0
+ },
+ {
+  "lp": 25,
+  "wiersz": 29,
+  "nazwa": "PROWADNIK KRZYŻ. H3 BLIŹNIACZY Z EUROWKRĘTEM",
+  "kod": "173L8130",
+  "producent": "BLUM",
+  "waga_g": 29.0
+ },
+ {
+  "lp": 26,
+  "wiersz": 30,
+  "nazwa": "Zawias 110* Drzwi NAKŁADANE z BM",
+  "kod": "71B3550",
+  "producent": "BLUM",
+  "waga_g": 72.0
+ },
+ {
+  "lp": 27,
+  "wiersz": 31,
+  "nazwa": "Zawias 110* Drzwi BLIŹNIACZE z BM",
+  "kod": "71B3650",
+  "producent": "BLUM",
+  "waga_g": 70.0
+ },
+ {
+  "lp": 28,
+  "wiersz": 32,
+  "nazwa": "Zawias 110* Drzwi WPUSZCZANE z BM",
+  "kod": "71B3750",
+  "producent": "BLUM",
+  "waga_g": 75.9
+ },
+ {
+  "lp": 29,
+  "wiersz": 33,
+  "nazwa": "Zawias 110* Drzwi NAKŁADANE BEZ SPRĘŻYNY",
+  "kod": "70T3550.TL",
+  "producent": "BLUM",
+  "waga_g": 64.8
+ },
+ {
+  "lp": 30,
+  "wiersz": 34,
+  "nazwa": "Zawias 110* Drzwi BLIŹNIACZE BEZ SPRĘŻYNY",
+  "kod": "70T3650.TL",
+  "producent": "BLUM",
+  "waga_g": 64.5
+ },
+ {
+  "lp": 31,
+  "wiersz": 35,
+  "nazwa": "Zawias 110* Drzwi WPUSZCZANE BEZ SPRĘŻYNY",
+  "kod": "70T3750.TL",
+  "producent": "BLUM",
+  "waga_g": 69.0
+ },
+ {
+  "lp": 32,
+  "wiersz": 36,
+  "nazwa": "Zawias RÓWNOLEGŁY 95 z BM",
+  "kod": "",
+  "producent": "BLUM",
+  "waga_g": 150.6
+ },
+ {
+  "lp": 33,
+  "wiersz": 37,
+  "nazwa": "Zawias CRISTALLO BEZ SPRĘŻYNY",
+  "kod": "70T4500CTL",
+  "producent": "BLUM",
+  "waga_g": 174.2
+ },
+ {
+  "lp": 34,
+  "wiersz": 38,
+  "nazwa": "REGULATOR FRONTU",
+  "kod": "295.1000",
+  "producent": "BLUM",
+  "waga_g": null
+ },
+ {
+  "lp": 35,
+  "wiersz": 39,
+  "nazwa": "WKRĘT 4X16 NOŻKI, UCHWYTY",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 36,
+  "wiersz": 40,
+  "nazwa": "WKRĘT 4X16",
+  "kod": "",
+  "producent": "",
+  "waga_g": 1.05
+ },
+ {
+  "lp": 37,
+  "wiersz": 41,
+  "nazwa": "WKRĘT 4X30",
+  "kod": "",
+  "producent": "",
+  "waga_g": 1.25
+ },
+ {
+  "lp": 38,
+  "wiersz": 42,
+  "nazwa": "WKRĘT 4X30 NÓŻKI",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 39,
+  "wiersz": 43,
+  "nazwa": "WKRĘT EURO 6X10",
+  "kod": "661.1000.HG",
+  "producent": "BLUM",
+  "waga_g": null
+ },
+ {
+  "lp": 40,
+  "wiersz": 44,
+  "nazwa": "PRZELOTKA - MERIDA 80x80 (CZARNY)",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 41,
+  "wiersz": 45,
+  "nazwa": "STABILIZATOR ŚCIANY TYLNEJ ****",
+  "kod": "WZ-SCTYLPR-WK",
+  "producent": "GTV",
+  "waga_g": 0.9
+ },
+ {
+  "lp": 42,
+  "wiersz": 46,
+  "nazwa": "KĄTOWNIK MONTAŻOWY",
+  "kod": "558.12.943",
+  "producent": "HAFELE",
+  "waga_g": 48.9
+ },
+ {
+  "lp": 43,
+  "wiersz": 47,
+  "nazwa": "OGRANICZNIK FRONTU (KOŁEK Z GUMKĄ)",
+  "kod": "",
+  "producent": "",
+  "waga_g": 5.4
+ },
+ {
+  "lp": 44,
+  "wiersz": 48,
+  "nazwa": "PRZELOTKA - MERIDA 180x51 (CZARNY)",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 45,
+  "wiersz": 49,
+  "nazwa": "KOŁEK MONTAŻOWY L50mm Z WKRĘTEM 4X50",
+  "kod": "",
+  "producent": "",
+  "waga_g": 4.5
+ },
+ {
+  "lp": 46,
+  "wiersz": 50,
+  "nazwa": "MUFA DWUGWINTOWA M8",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 47,
+  "wiersz": 51,
+  "nazwa": "WKRĘT MOCUJĄCY M6",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 48,
+  "wiersz": 52,
+  "nazwa": "RAMA STALOWA",
+  "kod": "",
+  "producent": "",
+  "waga_g": 362.2
+ },
+ {
+  "lp": 49,
+  "wiersz": 53,
+  "nazwa": "DRĄŻEK UBRANIOWY + 2 WSPORNIKI",
+  "kod": "L=",
+  "producent": "554",
+  "waga_g": 0.38
+ },
+ {
+  "lp": 50,
+  "wiersz": 54,
+  "nazwa": "GAŁKA - GL02",
+  "kod": "",
+  "producent": "",
+  "waga_g": 30.0
+ },
+ {
+  "lp": 51,
+  "wiersz": 55,
+  "nazwa": "UCHWYT - GTV-UA HEXI 96-01 CHROM",
+  "kod": "L=150mm",
+  "producent": "",
+  "waga_g": 44.4
+ },
+ {
+  "lp": 52,
+  "wiersz": 56,
+  "nazwa": "UCHWYT - GTV-UA HEXA – CZARNY",
+  "kod": "L=150mm",
+  "producent": "",
+  "waga_g": 44.4
+ },
+ {
+  "lp": 53,
+  "wiersz": 57,
+  "nazwa": "UCHWYT - GTV-UA HEXI96 – 10M WHITE MAT",
+  "kod": "L=150mm",
+  "producent": "",
+  "waga_g": 44.4
+ },
+ {
+  "lp": 54,
+  "wiersz": 58,
+  "nazwa": "UCHWYT - GTV-UA HEXI96 – 05 ALUMINIUM",
+  "kod": "L=150mm",
+  "producent": "",
+  "waga_g": 44.4
+ },
+ {
+  "lp": 55,
+  "wiersz": 59,
+  "nazwa": "UCHWYT - GTV-UA HEXI - 01 CHROM",
+  "kod": "L=50mm",
+  "producent": "",
+  "waga_g": 16.7
+ },
+ {
+  "lp": 56,
+  "wiersz": 60,
+  "nazwa": "UCHWYT - GTV-UA HEXI – 20M MAT BLACK",
+  "kod": "L=50mm",
+  "producent": "",
+  "waga_g": 16.7
+ },
+ {
+  "lp": 57,
+  "wiersz": 61,
+  "nazwa": "UCHWYT - GTV-UA HEXI – 10M WHITE MAT",
+  "kod": "L=50mm",
+  "producent": "",
+  "waga_g": 16.7
+ },
+ {
+  "lp": 58,
+  "wiersz": 62,
+  "nazwa": "UCHWYT - GTV-NYXA – 320/330 ZŁOTO SZCZOTKOW.",
+  "kod": "L=320mm",
+  "producent": "",
+  "waga_g": 16.7
+ },
+ {
+  "lp": 59,
+  "wiersz": 63,
+  "nazwa": "UCHWYT - GTV-UA HEXI – 05 ALUMINIUM",
+  "kod": "L=50mm",
+  "producent": "",
+  "waga_g": 16.7
+ },
+ {
+  "lp": 60,
+  "wiersz": 64,
+  "nazwa": "UCHWYT – GTV-BAGIO- 160-01 CHROM",
+  "kod": "L=160mm",
+  "producent": "",
+  "waga_g": 120.0
+ },
+ {
+  "lp": 61,
+  "wiersz": 65,
+  "nazwa": "UCHWYT – GTV-BAGIO- 160-06 BRUSHED STEEL",
+  "kod": "L=160mm",
+  "producent": "",
+  "waga_g": 120.0
+ },
+ {
+  "lp": 62,
+  "wiersz": 66,
+  "nazwa": "UCHWYT – GTV-BAGIO- 160-05 ALUMINIUM",
+  "kod": "L=160mm",
+  "producent": "",
+  "waga_g": 120.0
+ },
+ {
+  "lp": 63,
+  "wiersz": 67,
+  "nazwa": "UCHWYT – GTV-UA-128 -01",
+  "kod": "L=128mm",
+  "producent": "",
+  "waga_g": 120.0
+ },
+ {
+  "lp": 64,
+  "wiersz": 68,
+  "nazwa": "UCHWYT – ELVY DREWNIANY DĄB",
+  "kod": "L=160mm",
+  "producent": "",
+  "waga_g": 120.0
+ },
+ {
+  "lp": 65,
+  "wiersz": 69,
+  "nazwa": "UCHWYT – GTV-819- 160-05 ALUMINIUM",
+  "kod": "L=160mm",
+  "producent": "",
+  "waga_g": 120.0
+ },
+ {
+  "lp": 66,
+  "wiersz": 70,
+  "nazwa": "UCHWYT – GTV-819- SZCZOTKA",
+  "kod": "L=160mm",
+  "producent": "",
+  "waga_g": 120.0
+ },
+ {
+  "lp": 67,
+  "wiersz": 71,
+  "nazwa": "KÓŁKO MEBLOWE CZARNE",
+  "kod": "",
+  "producent": "",
+  "waga_g": 185.0
+ },
+ {
+  "lp": 68,
+  "wiersz": 72,
+  "nazwa": "KÓŁKO MEBLOWE CHROM",
+  "kod": "",
+  "producent": "",
+  "waga_g": 185.0
+ },
+ {
+  "lp": 69,
+  "wiersz": 73,
+  "nazwa": "NÓŻKA DO COKOŁU                             H=80mm",
+  "kod": "H=80mm",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 70,
+  "wiersz": 74,
+  "nazwa": "KLIP COKOŁU",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 71,
+  "wiersz": 75,
+  "nazwa": "SIŁOWNIK GÓRA",
+  "kod": "",
+  "producent": "",
+  "waga_g": 102.5
+ },
+ {
+  "lp": 72,
+  "wiersz": 76,
+  "nazwa": "SIŁOWNIK DÓL",
+  "kod": "",
+  "producent": "",
+  "waga_g": 130.7
+ },
+ {
+  "lp": 73,
+  "wiersz": 77,
+  "nazwa": "KEKU DO PANELI",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 74,
+  "wiersz": 78,
+  "nazwa": "KEKU DOLNE",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 75,
+  "wiersz": 79,
+  "nazwa": "UCHWYT NA KURTKI",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 76,
+  "wiersz": 80,
+  "nazwa": "UCHWYT VIEFE COMO",
+  "kod": "26",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 77,
+  "wiersz": 81,
+  "nazwa": "UCHWYT VIEFE COMO MOSIĄDZ",
+  "kod": "26",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 78,
+  "wiersz": 82,
+  "nazwa": "KATARZYNKI – 3B04.17 – ZŁOTA",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 79,
+  "wiersz": 83,
+  "nazwa": "KATARZYNKI – 3291 – CHROM ORYGINALNA",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 80,
+  "wiersz": 84,
+  "nazwa": "NS-45 H=100 – CZARNA",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 81,
+  "wiersz": 85,
+  "nazwa": "KATARZYNKI – 4369.03 – ALUMINIUM",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 82,
+  "wiersz": 86,
+  "nazwa": "KATARZYNKI – 4369.02 – CHROM",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 83,
+  "wiersz": 87,
+  "nazwa": "KATARZYNKI – 3G.201.01- CZARNA",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 84,
+  "wiersz": 88,
+  "nazwa": "KATARZYNKI – 3G.201- STALOWA",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 85,
+  "wiersz": 89,
+  "nazwa": "NA02-0100-A0C00 -ALUMINIUM ZASTĘP 3G.201",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 86,
+  "wiersz": 90,
+  "nazwa": "GTV NM-MDN926 ZASTĘP KATARZYNKI 4385",
+  "kod": "D=100",
+  "producent": "",
+  "waga_g": null
+ },
+ {
+  "lp": 87,
+  "wiersz": 91,
+  "nazwa": "OPAKOWANIE+INSTRUKCJA+DODATKI",
+  "kod": "",
+  "producent": "",
+  "waga_g": 200.0
+ },
+ {
+  "lp": 88,
+  "wiersz": 92,
+  "nazwa": "WAGA PACZKI Z OKUCIAMI",
+  "kod": "",
+  "producent": "",
+  "waga_g": null
+ }
+]
