@@ -10,7 +10,19 @@ if not exist "%HERE%paczka2bom.py" (
   pause
   exit /b
 )
-where py >nul 2>nul && (set "PY=py -3") || (set "PY=python")
+set "PY="
+py -3 -c "import sys" >nul 2>nul && set "PY=py -3"
+if not defined PY python -c "import sys" >nul 2>nul && set "PY=python"
+if not defined PY (
+  echo.
+  echo NIE MA PYTHONA NA TYM KOMPUTERZE.
+  echo 1. Wejdz na python.org - Downloads - pobierz Python dla Windows.
+  echo 2. W instalatorze ZAZNACZ na dole: Add python.exe to PATH, potem Install Now.
+  echo 3. Przeciagnij paczke na uruchom.bat jeszcze raz.
+  start "" "https://www.python.org/downloads/windows/"
+  pause
+  exit /b
+)
 %PY% -c "import numpy, openpyxl, reportlab, PIL" 2>nul || %PY% -m pip install --user numpy openpyxl reportlab pillow
 if "%~1"=="" (
   echo Przeciagnij paczke zip albo folder na plik uruchom.bat
