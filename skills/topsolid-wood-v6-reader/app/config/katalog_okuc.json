@@ -264,6 +264,24 @@
   "waga_g": null
  },
  {
+  "lp": 89,
+  "wiersz": null,
+  "nazwa": "SPRZĘGŁO TANDEM (L/P)",
+  "kod": "T51.1700.04",
+  "producent": "BLUM",
+  "waga_g": null,
+  "uwaga": "2 szt. (lewe+prawe) na szufladę; poza arkuszem itodi"
+ },
+ {
+  "lp": 90,
+  "wiersz": null,
+  "nazwa": "ŚRUBA M4X25, łeb podkładkowy (regulatory frontu)",
+  "kod": "022.35.252",
+  "producent": "HÄFELE",
+  "waga_g": 2.5,
+  "uwaga": "1 szt. na regulator frontu; waga szacunkowa; poza arkuszem itodi"
+ },
+ {
   "lp": 35,
   "wiersz": 39,
   "nazwa": "WKRĘT 4X16 NOŻKI, UCHWYTY",
@@ -686,7 +704,7 @@
   "nazwa": "OPAKOWANIE+INSTRUKCJA+DODATKI",
   "kod": "",
   "producent": "",
-  "waga_g": 200.0
+  "waga_g": 220.0
  },
  {
   "lp": 88,

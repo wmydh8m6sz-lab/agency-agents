@@ -16,6 +16,7 @@ import datetime as dt
 import json
 import math
 import re
+import struct
 import sys
 import tempfile
 import zipfile
@@ -272,7 +273,20 @@ def korpus_text(notes, panels) -> str:
 
 
 # ------------------------------------------------------------ okucia --------
-def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
+def drill_diameters(top_raw: bytes) -> Counter:
+    """Średnice otworów [mm] z operacji wiercenia w modelu (rekordy DEPTH_TOL$DrillName$hole)."""
+    pat = "DEPTH_TOL$DrillName$hole".encode("utf-16le")
+    c = Counter()
+    for m in re.finditer(re.escape(pat), top_raw):
+        seg = top_raw[m.end():m.end() + 400]
+        for i in range(len(seg) - 8):
+            v = struct.unpack_from("<d", seg, i)[0]
+            if 0.0019 < v < 0.0201 and abs(v * 2000 - round(v * 2000)) < 1e-9:
+                c[round(v * 1000, 1)] += 1
+    return c
+
+
+def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
     cat = {c["lp"]: c for c in catalogue}
     q = Counter()          # lp -> ilość
     src, extra, uwagi = {}, {}, []
@@ -285,7 +299,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
 
     def add(lp, n, how, l=None):
         q[lp] += n
-        src[lp] = how
+        src[lp] = f"{src[lp]} + {how}" if lp in (35, 36) and lp in src else how
         if l:
             extra[lp] = l
 
@@ -382,23 +396,35 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
                      f" + 4×łączenia blatów({joints}) + 4×plecy 18 mm({backs18}) + 4×cokoły({n_cokol})"
                      f" + blendy co ~40 cm({blend}) → wzięto większą")
     pairs = q[21] + q[22]
+    screw_for = []
     if pairs:
         add(34, 2 * pairs, "formuła: 2 × para prowadnic")
         n_eu = sum(WKR_TABELA.get(int(extra[lp][2:]), 6) * q[lp] for lp in (21, 22) if q[lp] and lp in extra) or 6 * pairs
-        add(39, n_eu, "Łukasz wierci fi5 pod prowadnice → eurowkręt 6×8 (IMOS: fi3 + 3,5×16); ilość wg długości prowadnicy")
-        over[39] = ("EUROWKRĘT 6X8 (prowadnice)", "", None)
+        if holes is not None and not holes.get(5.0) and holes.get(3.0):
+            add(36, n_eu, "prowadnice: w modelu otwory fi3 (brak fi5) → wkręt 3,5×16; ilość wg długości prowadnicy")
+            screw_for.append("prowadnice")
+        else:
+            add(39, n_eu, "prowadnice: w modelu otwory fi5 → eurowkręt 6×8; ilość wg długości prowadnicy")
+            over[39] = ("EUROWKRĘT 6X8 (prowadnice)", "", None)
+        add(89, 2 * pairs, "formuła: 2 (lewe + prawe) × szuflada")
+        add(90, q[34], "formuła: 1 × regulator frontu")
     small_handles = sum(q[lp] for lp in range(51, 60))
     screws = 2 * q[10] + 2 * sum(q[lp] for lp in range(26, 32))
     if screws:   # zawiasy i TIP-ON: wkręt 3,5×16 (jak w IMOS, 017.35.637)
         add(36, screws, "2 × (zawiasy + adaptery TIP-ON)")
-        over[36] = ("WKRĘT 3,5X16 (zawiasy, TIP-ON)", "017.35.637", 1.0)
+        screw_for[:0] = ["zawiasy"] + (["TIP-ON"] if q[10] else [])
+    if q[80]:    # nóżka NS-45: 3 wkręty 3,5×16 na sztukę (bez muf)
+        add(36, 3 * q[80], "3 × nóżka NS-45")
+        screw_for.append("nóżki")
+    if q[36]:
+        over[36] = (f"WKRĘT 3,5X16 ({', '.join(screw_for)})", "017.35.637", 1.0)
         prod[36] = "Häfele"
     h_screws = 2 * small_handles + 2 * q[42]
     if h_screws:
         add(35, h_screws, "2 × (uchwyty + poz. 42)")
-    legs = 2 * (q[73] + q[86]) + 3 * sum(q[lp] for lp in range(76, 81)) + q[81] + q[82]
+    legs = 2 * (q[73] + q[86]) + 3 * sum(q[lp] for lp in range(76, 80)) + q[81] + q[82]
     if legs:
-        add(46, legs, "formuła: nóżki (2×poz.73,86 + 3×poz.76–80 + poz.81–82)")
+        add(46, legs, "formuła: nóżki (2×poz.73,86 + 3×poz.76–79 + poz.81–82)")
         add(47, legs, "formuła: tyle co mufy M8")
     legs_screws = 4 * (q[74] + q[75]) + 3 * sum(q[lp] for lp in range(83, 86))
     if legs_screws:
@@ -407,6 +433,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
 
     tandem_w = {21: {250: 1390, 270: 805, 300: 870, 350: 978, 400: 1108, 450: 1208, 500: 1316, 550: 1425},
                 22: {250: 640, 270: 685, 300: 754, 350: 869, 400: 995, 450: 1115, 500: 1241, 550: 1367}}
+    # okucia skrzynek szuflad (osobna tabelka): minifix 8 kpl. + kołki 8 na szufladę, odjęte od głównej listy
+    szuf = {lp: min(q[lp], 8 * pairs) for lp in (1, 2, 3, 18)} if pairs else {}
     out, total = [], 0.0
     for c in catalogue:
         lp = c["lp"]
@@ -423,10 +451,21 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=()):
             w = tandem_w[lp].get(int(extra[lp][2:]), w)
         if lp == 49 and lp in extra:
             w = round(w * int(extra[lp][2:]), 1)
-        wt = (w or 0) * n if lp != 87 else 200 * n
-        total += wt
-        out.append({"lp": lp, "nazwa": c["nazwa"], "kod": extra.get(lp) or c["kod"], "producent": c["producent"],
-                    "ilosc": n or "", "waga_szt": w, "waga": round(wt, 2) if n else "", "zrodlo": src.get(lp, "")})
+        for grupa, k in (("", n - szuf.get(lp, 0)), ("szuflady", szuf.get(lp, 0))):
+            if grupa and not k:
+                continue
+            wt = (w or 0) * k
+            total += wt
+            how = f"8 × szuflada ({pairs})" if grupa else src.get(lp, "")
+            if not grupa and lp in szuf and szuf[lp]:
+                how += f"; minus {szuf[lp]} do szuflad (osobna tabelka)"
+            out.append({"lp": lp, "nazwa": c["nazwa"], "kod": extra.get(lp) or c["kod"], "producent": c["producent"],
+                        "ilosc": k or "", "waga_szt": w, "waga": round(wt, 2) if k else "", "zrodlo": how,
+                        "grupa": grupa})
+    bez_wagi = [r["nazwa"] for r in out if r["ilosc"] and not r["waga_szt"] and r["lp"] != 87]
+    if bez_wagi:
+        uwagi.append("Brak wagi w katalogu (liczone jako 0 g) — uzupełnij waga_g w config/katalog_okuc.json: "
+                     + "; ".join(dict.fromkeys(bez_wagi)))
     return out, round(total / 1000, 2), uwagi
 
 
@@ -492,10 +531,17 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
     ws.append(["L.P.", "NAZWA", "KOD", "PRODUCENT", "ILOŚĆ", "ZAPAS", "WAGA [g]/szt", "WAGA [g]", "ŹRÓDŁO"])
     for c in ws[2]:
         c.font = Font(bold=True)
-    for r in hw_rows:
-        if not r["ilosc"]:          # tylko pozycje występujące w projekcie
-            continue
+    main_rows = [r for r in hw_rows if r["ilosc"] and not r.get("grupa")]      # tylko pozycje występujące w projekcie
+    szuf_rows = [r for r in hw_rows if r["ilosc"] and r.get("grupa") == "szuflady"]
+    for r in main_rows:
         ws.append([r["lp"], r["nazwa"], r["kod"], r["producent"], r["ilosc"], "", r["waga_szt"], r["waga"], r["zrodlo"]])
+    if szuf_rows:
+        ws.append([])
+        ws.append(["", "OKUCIA DO SZUFLAD (skrzynki)"])
+        ws[ws.max_row][1].font = Font(bold=True)
+        for r in szuf_rows:
+            ws.append([r["lp"], r["nazwa"], r["kod"], r["producent"], r["ilosc"], "", r["waga_szt"], r["waga"],
+                       r["zrodlo"]])
     ws.append([])
     ws.append(["", "WAGA PACZKI Z OKUCIAMI [kg]", "", "", "", "", "", weight])
     for col, wdt in zip("ABCDEFGHI", (5, 48, 14, 12, 8, 7, 12, 10, 44)):
@@ -538,7 +584,7 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
         from pdf_okucia import write_pdf
         tk, _, proj = stem.partition("_")
         u_ok = [u for u in uwagi if not u.startswith(("TK", "Materiał", "Kierunek", "Oznaczenie", "BRAK MATERIAŁU"))]
-        write_pdf(out / f"{stem}_OKUCIA.pdf", stem, proj, tk, [r for r in hw_rows if r["ilosc"]], weight, u_ok, ZDJECIA)
+        write_pdf(out / f"{stem}_OKUCIA.pdf", stem, proj, tk, main_rows, weight, u_ok, ZDJECIA, szuf_rows)
     except ImportError as ex:
         print(f"PDF okuć pominięty (brak biblioteki: {ex.name}) — pip install reportlab pillow")
 
@@ -575,7 +621,8 @@ def main() -> int:
     stem = f"TK{tk}_{project}"
     bom = build_bom(panels, project, tk, notes)
     catalogue = json.loads((CFG / "katalog_okuc.json").read_text(encoding="utf-8"))
-    hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes)
+    hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes,
+                                            drill_diameters(top_raw))
     lacq = build_lacquer(bom, notes)
     uwagi.insert(0, f"TK{tk} podpowiedziane z daty utworzenia projektu {cdate} — zmień parametrem --tk" if not a.tk else f"TK{tk} podane ręcznie")
     assumed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if "#oznaczenie_przypisane" in e.props)

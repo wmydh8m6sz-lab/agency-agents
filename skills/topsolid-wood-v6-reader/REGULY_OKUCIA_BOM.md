@@ -38,7 +38,7 @@ DRZWICZKI, UCHWYTY, KOŁKI POD ŁĄCZNIK, ŁĄCZNIK MINIFIX, PROWADNIK H3/BLIŹN
 ## Ilości okuć: obowiązuje model (potwierdzone: „powinno być 30 minifix” w 242)
 Aplikacja bierze ilości z tabeli NAZWA/ILOŚĆ rysunku i z tabeli części `.top`, a pozycje pochodne liczy formułami arkusza:
 zaślepka = złączki − 3×cokół; trzpień Rafix = Rafix; Rafix NIKIEL, gdy `$Code=` komponentu zawiera „Nikiel”;
-mufa M8 = wkręt M6 = 2×(poz.73, 86) + 3×(poz.76–80) + poz.81–82 (np. nóżki NS-45: 10 → 30);
+mufa M8 = wkręt M6 = 2×(poz.73, 86) + 3×(poz.76–79) + poz.81–82 (NS-45, poz.80, bez muf — patrz niżej);
 wkręt 4×16 nóżki = 4×(poz.74–75) + 3×(poz.83–85).
 
 ## Minifix (potwierdzone przez użytkownika na 256)
@@ -87,8 +87,18 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
   (243: 6/6 FR; 256, 242: 0 frontów gładkich). Frezowany → bez okleiny; gładki lakierowany → PCV_2MM.
 - Dekory itodi PU1802, U504, U702 → zaślepki CZARNE, Rafix CZARNY (użytkownik). Zaślepki jasno-/ciemnoszare: sam kolor, bez kodu.
 - NCS S 2005-Y60 → baza biała.
-- Prowadnice Tandem: Łukasz wierci fi5 → EUROWKRĘT 6×8 (w IMOS fi3 + wkręt 3,5×16); ilość na parę wg długości
+- Prowadnice Tandem: typ wkręta wg otworów w modelu — są otwory fi5 → EUROWKRĘT 6×8; tylko fi3 → wkręt 3,5×16 (256: fi3, 242: fi5); ilość na parę wg długości
   (270:8, 300:6, 350:6, 400:8, 450:8, 500:6, 550:6, 600:8 — tabela z lista_okuc.py).
 - Wkręty do zawiasów i adapterów TIP-ON: **3,5×16 (017.35.637)**, 2 na zawias i 2 na adapter (jak w IMOS).
   Wkręty 4×16 tylko do uchwytów (2/uchwyt) i nóżek.
 - Lista okuć w PDF w układzie IMOS „Akcesoria” (pdf_okucia.py).
+
+## Uwagi Rafała do 256 (04.12.2026)
+- Sprzęgło TANDEM T51.1700.04 (Blum): 2 szt. (lewe + prawe) na szufladę.
+- Regulator frontu 295.1000: 2 na szufladę + śruba M4×25 łeb podkładkowy (022.35.252) 1 na regulator.
+- Nóżka NS-45: 3 wkręty 3,5×16 na sztukę (10 nóżek → 30), bez muf M8 / wkrętów M6.
+- Wkręt 3,5×16 zbiorczo: zawiasy, adaptery TIP-ON, prowadnice (gdy fi3), nóżki NS-45.
+- Opakowanie + instrukcja + dodatki: 220 g.
+- Okucia skrzynek szuflad w osobnej tabelce: minifix (złączka, trzpień, zaślepka) 8 kpl. i kołki 8×35 8 szt. na szufladę —
+  odjęte od listy głównej.
+- Pozycje bez wagi w katalogu trafiają do uwag „Brak wagi…”.

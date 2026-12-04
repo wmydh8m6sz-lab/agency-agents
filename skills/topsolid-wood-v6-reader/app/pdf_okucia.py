@@ -89,7 +89,7 @@ class _Num(rlcanvas.Canvas):
 
 
 def write_pdf(out: Path, zlecenie: str, projekt: str, tydzien: str, rows: list[dict], waga_kg: float,
-              uwagi: list[str], zdj: Path | None):
+              uwagi: list[str], zdj: Path | None, szuf_rows: list[dict] | None = None):
     F, FB = _fonts()
     _Num._fn = F
     tmp = out.parent / ".zdjecia_tmp"
@@ -116,35 +116,46 @@ def write_pdf(out: Path, zlecenie: str, projekt: str, tydzien: str, rows: list[d
     hs = ParagraphStyle("h", fontName=FB, fontSize=9, leading=11)
     ns = ParagraphStyle("n", fontName=F, fontSize=9, leading=11)
     ss = ParagraphStyle("s", fontName=F, fontSize=8, leading=10)
-    data = [["", Paragraph("Nazwa", hs), Paragraph("Symbol:", hs), Paragraph("Producent", hs),
-             Paragraph("Ilość", hs), Paragraph("Waga (g):", hs), ""]]
-    for i, r in enumerate(rows, 1):
-        names = [r.get("kod")] + ZDJ_LP.get(r["lp"], [])
-        m = re.match(r"L=(\d{3})", r.get("kod") or "")
-        if r["lp"] in (21, 22) and m:          # Tandem: zdjęcie wg długości (560F4000C / 560F4000B)
-            names += [f"560F{int(m.group(1)) * 10:04d}{x}" for x in ("CB" if r["lp"] == 21 else "BC")]
-        img = _flat(_find(zdj, names), tmp)
-        im = ""
-        if img:
-            try:
-                im = Image(img)
-                k = min(70 / im.imageWidth, 46 / im.imageHeight)
-                im.drawWidth, im.drawHeight = im.imageWidth * k, im.imageHeight * k
-            except Exception:
-                im = ""
-        data.append([str(i), Paragraph(r["nazwa"], ns), Paragraph(r.get("kod") or "", ss),
-                     Paragraph(r.get("producent") or "", ss), str(r["ilosc"]),
-                     f"{r['waga']:.0f}" if isinstance(r.get("waga"), (int, float)) else "", im])
-    data.append(["", "", "", Paragraph("RAZEM:", ParagraphStyle("rz", fontName=FB, fontSize=9, alignment=2)), "",
-                 f"{waga_kg * 1000:.0f}", ""])
-    t = Table(data, colWidths=[22, 170, 82, 70, 38, 48, 85],
-              rowHeights=[20] + [54] * len(rows) + [20], repeatRows=1)
-    t.setStyle(TableStyle([
-        ("FONT", (0, 0), (-1, -1), F, 9), ("GRID", (0, 0), (-1, len(rows)), 0.5, colors.black),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E6E6E6")), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ALIGN", (0, 0), (0, -1), "CENTER"), ("ALIGN", (3, 1), (5, -1), "RIGHT"), ("ALIGN", (6, 0), (6, -1), "CENTER"),
-        ("FONT", (5, -1), (5, -1), FB, 9)]))
-    story = [t]
+    rz = ParagraphStyle("rz", fontName=FB, fontSize=9, alignment=2)
+
+    def table(rows, razem_label):
+        data = [["", Paragraph("Nazwa", hs), Paragraph("Symbol:", hs), Paragraph("Producent", hs),
+                 Paragraph("Ilość", hs), Paragraph("Waga (g):", hs), ""]]
+        for i, r in enumerate(rows, 1):
+            names = [r.get("kod")] + ZDJ_LP.get(r["lp"], [])
+            m = re.match(r"L=(\d{3})", r.get("kod") or "")
+            if r["lp"] in (21, 22) and m:          # Tandem: zdjęcie wg długości (560F4000C / 560F4000B)
+                names += [f"560F{int(m.group(1)) * 10:04d}{x}" for x in ("CB" if r["lp"] == 21 else "BC")]
+            img = _flat(_find(zdj, names), tmp)
+            im = ""
+            if img:
+                try:
+                    im = Image(img)
+                    k = min(70 / im.imageWidth, 46 / im.imageHeight)
+                    im.drawWidth, im.drawHeight = im.imageWidth * k, im.imageHeight * k
+                except Exception:
+                    im = ""
+            data.append([str(i), Paragraph(r["nazwa"], ns), Paragraph(r.get("kod") or "", ss),
+                         Paragraph(r.get("producent") or "", ss), str(r["ilosc"]),
+                         f"{r['waga']:.0f}" if isinstance(r.get("waga"), (int, float)) else "", im])
+        suma = sum(r["waga"] for r in rows if isinstance(r.get("waga"), (int, float)))
+        data.append(["", "", "", Paragraph(razem_label, rz), "", f"{suma:.0f}", ""])
+        t = Table(data, colWidths=[22, 170, 82, 70, 38, 48, 85],
+                  rowHeights=[20] + [54] * len(rows) + [20], repeatRows=1)
+        t.setStyle(TableStyle([
+            ("FONT", (0, 0), (-1, -1), F, 9), ("GRID", (0, 0), (-1, len(rows)), 0.5, colors.black),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E6E6E6")), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ALIGN", (0, 0), (0, -1), "CENTER"), ("ALIGN", (3, 1), (5, -1), "RIGHT"),
+            ("ALIGN", (6, 0), (6, -1), "CENTER"), ("FONT", (5, -1), (5, -1), FB, 9)]))
+        return t
+
+    story = [table(rows, "RAZEM:" if not szuf_rows else "SUMA:")]
+    if szuf_rows:
+        story += [Spacer(1, 14), KeepTogether([
+                      Paragraph("Okucia do szuflad", ParagraphStyle("sz", fontName=FB, fontSize=12, leading=15)),
+                      Spacer(1, 4), table(szuf_rows, "SUMA:")]), Spacer(1, 8),
+                  Paragraph(f"RAZEM waga paczki: {waga_kg * 1000:.0f} g", ParagraphStyle("rr", fontName=FB, fontSize=10,
+                                                                                       alignment=2))]
     if uwagi:
         us = ParagraphStyle("u", fontName=F, fontSize=9, leading=11.5)
         box = Table([[Paragraph("Uwagi – do sprawdzenia", ParagraphStyle("ut", fontName=FB, fontSize=11, leading=14,
