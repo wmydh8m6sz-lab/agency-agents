@@ -325,8 +325,8 @@
   "lp": 40,
   "wiersz": 44,
   "nazwa": "PRZELOTKA - MERIDA 80x80 (CZARNY)",
-  "kod": "",
-  "producent": "",
+  "kod": "LB-K80X80-20",
+  "producent": "GTV",
   "waga_g": null
  },
  {
@@ -357,8 +357,8 @@
   "lp": 44,
   "wiersz": 48,
   "nazwa": "PRZELOTKA - MERIDA 180x51 (CZARNY)",
-  "kod": "",
-  "producent": "",
+  "kod": "LB-51X180-20",
+  "producent": "GTV",
   "waga_g": null
  },
  {
@@ -646,8 +646,8 @@
   "lp": 80,
   "wiersz": 84,
   "nazwa": "NS-45 H=100 – CZARNA",
-  "kod": "",
-  "producent": "",
+  "kod": "NS45-100-L2",
+  "producent": "GAMET",
   "waga_g": null
  },
  {

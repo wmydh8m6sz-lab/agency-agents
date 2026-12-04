@@ -122,7 +122,7 @@ def write_pdf(out: Path, zlecenie: str, projekt: str, tydzien: str, rows: list[d
         data = [["", Paragraph("Nazwa", hs), Paragraph("Symbol:", hs), Paragraph("Producent", hs),
                  Paragraph("Ilość", hs), Paragraph("Waga (g):", hs), ""]]
         for i, r in enumerate(rows, 1):
-            names = [r.get("kod")] + ZDJ_LP.get(r["lp"], [])
+            names = [r.get("kod")] + ZDJ_LP.get(r["lp"], []) + [r["nazwa"]]
             m = re.match(r"L=(\d{3})", r.get("kod") or "")
             if r["lp"] in (21, 22) and m:          # Tandem: zdjęcie wg długości (560F4000C / 560F4000B)
                 names += [f"560F{int(m.group(1)) * 10:04d}{x}" for x in ("CB" if r["lp"] == 21 else "BC")]
