@@ -269,8 +269,8 @@
   "nazwa": "SPRZĘGŁO TANDEM (L/P)",
   "kod": "T51.1700.04",
   "producent": "BLUM",
-  "waga_g": null,
-  "uwaga": "2 szt. (lewe+prawe) na szufladę; poza arkuszem itodi"
+  "waga_g": 0.0,
+  "uwaga": "2 szt. (lewe+prawe) na szufladę; waga 0 jak w KondorApp (BEZ_WAGI)"
  },
  {
   "lp": 90,

@@ -99,6 +99,8 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - Nóżka NS-45: 3 wkręty 3,5×16 na sztukę (10 nóżek → 30), bez muf M8 / wkrętów M6.
 - Wkręt 3,5×16 zbiorczo: zawiasy, adaptery TIP-ON, prowadnice (gdy fi3), nóżki NS-45.
 - Opakowanie + instrukcja + dodatki: 220 g.
-- Okucia skrzynek szuflad w osobnej tabelce: minifix (złączka, trzpień, zaślepka) 8 kpl. i kołki 8×35 8 szt. na szufladę —
-  odjęte od listy głównej.
+- Okucia skrzynek szuflad w osobnej tabelce (tylko minifix i kołki): złączka + trzpień 8 szt. i kołki 8×35 8 szt. na
+  szufladę — odjęte od listy głównej. Do szuflad NIE dajemy zaślepek: zaślepki = wszystkie złączki − złączki w szufladach
+  (256: 70 − 16 = 54).
+- Sprzęgło TANDEM waży 0 g (jak w KondorApp, BEZ_WAGI).
 - Pozycje bez wagi w katalogu trafiają do uwag „Brak wagi…”.

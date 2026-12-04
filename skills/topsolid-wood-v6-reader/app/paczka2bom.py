@@ -434,7 +434,10 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
     tandem_w = {21: {250: 1390, 270: 805, 300: 870, 350: 978, 400: 1108, 450: 1208, 500: 1316, 550: 1425},
                 22: {250: 640, 270: 685, 300: 754, 350: 869, 400: 995, 450: 1115, 500: 1241, 550: 1367}}
     # okucia skrzynek szuflad (osobna tabelka): minifix 8 kpl. + kołki 8 na szufladę, odjęte od głównej listy
-    szuf = {lp: min(q[lp], 8 * pairs) for lp in (1, 2, 3, 18)} if pairs else {}
+    szuf = {lp: min(q[lp], 8 * pairs) for lp in (1, 2, 18)} if pairs else {}
+    if pairs and q[3]:   # zaślepek do szuflad nie dajemy
+        q[3] -= szuf[1]
+        src[3] += f"; minus {szuf[1]} złączek w szufladach (bez zaślepek)"
     out, total = [], 0.0
     for c in catalogue:
         lp = c["lp"]
@@ -462,7 +465,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
             out.append({"lp": lp, "nazwa": c["nazwa"], "kod": extra.get(lp) or c["kod"], "producent": c["producent"],
                         "ilosc": k or "", "waga_szt": w, "waga": round(wt, 2) if k else "", "zrodlo": how,
                         "grupa": grupa})
-    bez_wagi = [r["nazwa"] for r in out if r["ilosc"] and not r["waga_szt"] and r["lp"] != 87]
+    bez_wagi = [r["nazwa"] for r in out if r["ilosc"] and r["waga_szt"] is None]
     if bez_wagi:
         uwagi.append("Brak wagi w katalogu (liczone jako 0 g) — uzupełnij waga_g w config/katalog_okuc.json: "
                      + "; ".join(dict.fromkeys(bez_wagi)))
