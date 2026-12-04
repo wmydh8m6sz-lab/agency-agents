@@ -1,7 +1,7 @@
 """Lista okuć w PDF — układ jak „Akcesoria” z IMOS (Kondor): nagłówek z logo, tabela Lp / Nazwa / Symbol /
 Producent / Ilość / Waga (g) / zdjęcie, RAZEM, a pod tabelą uwagi do sprawdzenia.
 
-Zdjęcia: folder `zdjecia` obok programu (pliki nazwane kodem okucia, np. 262.26.034.png; logo _LOGO.jpg/png).
+Zdjęcia: folder `zdjecia` obok programu (pliki nazwane kodem okucia, np. 262.26.034.png; logo _LOGO_ITODI.png, zapasowo _LOGO.jpg/png).
 Bez zdjęć PDF też powstaje — kolumna zdjęć zostaje pusta.
 """
 from __future__ import annotations
@@ -94,7 +94,7 @@ def write_pdf(out: Path, zlecenie: str, projekt: str, tydzien: str, rows: list[d
     _Num._fn = F
     tmp = out.parent / ".zdjecia_tmp"
     tmp.mkdir(exist_ok=True)
-    logo = _find(zdj, ["_LOGO"])
+    logo = _flat(_find(zdj, ["_LOGO_ITODI", "_LOGO"]), tmp)
     today = f"{dt.date.today():%d.%m.%Y}"
 
     def page(c, doc):
@@ -103,7 +103,7 @@ def write_pdf(out: Path, zlecenie: str, projekt: str, tydzien: str, rows: list[d
         c.setFont(FB, 16)
         c.drawString(40, H - 62, "Akcesoria")
         if logo:
-            c.drawImage(logo, 374, H - 73, 162, 28, mask="auto", preserveAspectRatio=True, anchor="e")
+            c.drawImage(logo, 374, H - 70, 162, 24, mask="auto", preserveAspectRatio=True, anchor="e")
         c.setFont(FB, 9)
         for i, (a, b) in enumerate((("Zlecenie:", zlecenie), ("Projekt TopSolid:", projekt), ("Tydzień:", tydzien))):
             c.drawString(40, H - 82 - i * 11, a)
