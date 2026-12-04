@@ -376,12 +376,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
     # pozycje pochodne (formuły z arkusza itodi)
     if q[4]:   # łączenie blatów: każdy trzpień podwójny łączy 2 złączki, których nie ma wśród mimośrodów modelu
         add(1, 2 * q[4], f"model + 2 × trzpień podwójny ({q[4]}) — łączenie blatów")
-    if q[1]:
-        zk, zdef = _pick(ZASL_KOL, korpus, "ciemnoszara")
-        add(3, q[1], f"tyle co złączek; kolor {zk} wg korpusu „{korpus}”" + (" (reguła domyślna)" if zdef else ""))
-        over[3] = (ZASL[zk][0], ZASL[zk][1], G_ZASL)
-        if zdef:
-            uwagi.append(f"Zaślepki: dekor korpusu „{korpus}” nie ma reguły koloru — przyjęto CIEMNOSZARĄ, sprawdź")
+    # zaślepek do minifix nie dajemy wcale (decyzja Rafała 04.12.2026) — reguły kolorów ZASL_KOL zostają nieużywane
     # kołki 8×35: formuła użytkownika (256) jako minimum; model bywa niepełny, ale może zawierać więcej (blendy, listwy)
     cnt = Counter(e.designation for e in panels)
     backs18 = sum(1 for e in panels if e.designation == "B" and e.thickness >= 16)
@@ -435,9 +430,6 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
                 22: {250: 640, 270: 685, 300: 754, 350: 869, 400: 995, 450: 1115, 500: 1241, 550: 1367}}
     # okucia skrzynek szuflad (osobna tabelka): minifix 8 kpl. + kołki 8 na szufladę, odjęte od głównej listy
     szuf = {lp: min(q[lp], 8 * pairs) for lp in (1, 2, 18)} if pairs else {}
-    if pairs and q[3]:   # zaślepek do szuflad nie dajemy
-        q[3] -= szuf[1]
-        src[3] += f"; minus {szuf[1]} złączek w szufladach (bez zaślepek)"
     out, total = [], 0.0
     for c in catalogue:
         lp = c["lp"]

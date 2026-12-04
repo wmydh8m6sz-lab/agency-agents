@@ -104,3 +104,4 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
   (256: 70 − 16 = 54).
 - Sprzęgło TANDEM waży 0 g (jak w KondorApp, BEZ_WAGI).
 - Pozycje bez wagi w katalogu trafiają do uwag „Brak wagi…”.
+- **Zaślepek do minifix nie dajemy wcale** (zmiana 04.12.2026, zastępuje „zaślepki = złączki”).
