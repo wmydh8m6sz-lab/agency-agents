@@ -107,5 +107,5 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - **Zaślepek do minifix nie dajemy wcale** (zmiana 04.12.2026, zastępuje „zaślepki = złączki”).
 - Stabilizator ściany tylnej GTV WZ-SCTYLPR-WK: na plecy HDF 3 mm, co 30 cm po obwodzie — ceil(2×(DL+SZER)/300) na plecy.
 - Odbojnik samoprzylepny przezroczysty 10×3 mm (Häfele 356.22.420): tylko fronty NAKŁADANE (drzwi FR i fronty szuflad DF);
-  2 szt. na mały front, 3 szt. na duży (dłuższy bok ≥ 600 mm, stała ODBOJ_DUZY). Nakładane/wpuszczane wg typu zawiasów,
+  na front ceil(dłuższy bok / 600 mm), min. 2 (stała ODBOJ_CO); np. 2527 mm → 5 szt. Nakładane/wpuszczane wg typu zawiasów,
   bez zawiasów wg opisu na rysunku; gdy brak — nakładane z uwagą.
