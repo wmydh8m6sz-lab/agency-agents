@@ -332,7 +332,7 @@
  {
   "lp": 41,
   "wiersz": 45,
-  "nazwa": "STABILIZATOR ŚCIANY TYLNEJ ****",
+  "nazwa": "STABILIZATOR ŚCIANY TYLNEJ",
   "kod": "WZ-SCTYLPR-WK",
   "producent": "GTV",
   "waga_g": 0.9
@@ -352,6 +352,15 @@
   "kod": "",
   "producent": "",
   "waga_g": 5.4
+ },
+ {
+  "lp": 91,
+  "wiersz": null,
+  "nazwa": "ODBOJNIK samoprzylepny przezroczysty 10x3 mm",
+  "kod": "356.22.420",
+  "producent": "HÄFELE",
+  "waga_g": 0.2,
+  "uwaga": "fronty nakładane: 2 na mały, 3 na duży front; waga szacunkowa"
  },
  {
   "lp": 44,

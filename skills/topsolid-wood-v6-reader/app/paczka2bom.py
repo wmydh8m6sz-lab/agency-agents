@@ -247,6 +247,7 @@ RAFIX_REG = [("niklowany", r"^\s*(Fornir|D[ąa]b|Buk|Klon|Orzech|Jesion|Mahoń)"
              ("biały", r"W ?1000|W ?1100|8685|U ?775|" + R_ + r"(9003|9010|9016|1019)|Multipleks bia|MDF bia|Bia[łl]y|Biel"),
              ("niklowany", r"U ?960|RAL")]
 # lakier
+ODBOJ_DUZY = 600                              # mm — od tej długości front dostaje 3 odbojniki zamiast 2
 WKR_TABELA = {270: 8, 300: 6, 350: 6, 400: 8, 450: 8, 500: 6, 550: 6, 600: 8}   # wkręty na parę prowadnic (lista_okuc.py)
 WYDAJ = {"M": 3.0, "HG": 2.0}                 # m²/kg: mat/półmat (np. G25) 3, połysk 2
 NA_STANIE = {"9005", "9003"}                  # RAL na stanie — nie zamawiamy
@@ -395,14 +396,28 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
     if pairs:
         # regulator frontu 295.1000 — nie dajemy (decyzja Rafała 04.12.2026)
         n_eu = sum(WKR_TABELA.get(int(extra[lp][2:]), 6) * q[lp] for lp in (21, 22) if q[lp] and lp in extra) or 6 * pairs
-        if holes is not None and not holes.get(5.0) and holes.get(3.0):
-            add(36, n_eu, "prowadnice: w modelu otwory fi3 (brak fi5) → wkręt 3,5×16; ilość wg długości prowadnicy")
-            screw_for.append("prowadnice")
-        else:
-            add(39, n_eu, "prowadnice: w modelu otwory fi5 → eurowkręt 6×8; ilość wg długości prowadnicy")
-            over[39] = ("EUROWKRĘT 6X8 (prowadnice)", "", None)
+        add(36, n_eu, "prowadnice → wkręt 3,5×16 (decyzja Rafała 04.12.2026, bez eurowkrętów); ilość wg długości")
+        screw_for.append("prowadnice")
         add(89, 2 * pairs, "formuła: 2 (lewe + prawe) × szuflada")
         add(90, 2 * pairs, "formuła: 2 × szuflada (mocowanie frontu)")
+    # stabilizator pleców: plecy HDF 3 mm, co 30 cm po obwodzie
+    hdf = [e for e in panels if e.designation.upper() == "B" and e.thickness <= 4]
+    if hdf:
+        n_st = sum(math.ceil(2 * sum(sorted(e.box)[1:]) / 300) for e in hdf)
+        add(41, n_st, f"plecy HDF 3 mm ({len(hdf)} szt.): co 30 cm po obwodzie")
+    # odbojniki: fronty nakładane (drzwi FR, fronty szuflad DF): mały front 2, duży (≥ 600 mm) 3
+    nakl = {"nakładane": True, "bliźniacze": True, "wpuszczane": False}.get(hinge_type)
+    if nakl is None:
+        if re.search(r"wpuszcz", notes_l):
+            nakl = False
+        else:
+            nakl = True
+            if any(e.designation.upper() in ("FR", "DF") for e in panels):
+                uwagi.append("Odbojniki: brak zawiasów i opisu — przyjęto fronty NAKŁADANE, sprawdź")
+    fr = [e for e in panels if e.designation.upper() in ("FR", "DF")]
+    if nakl and fr:
+        n_od = sum(3 if max(sorted(e.box)[1:]) >= ODBOJ_DUZY else 2 for e in fr)
+        add(91, n_od, f"fronty nakładane ({len(fr)} szt.): 2 na mały, 3 na duży (≥ {ODBOJ_DUZY} mm)")
     small_handles = sum(q[lp] for lp in range(51, 60))
     screws = 2 * q[10] + 2 * sum(q[lp] for lp in range(26, 32))
     if screws:   # zawiasy i TIP-ON: wkręt 3,5×16 (jak w IMOS, 017.35.637)

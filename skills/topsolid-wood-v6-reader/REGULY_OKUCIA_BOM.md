@@ -87,7 +87,7 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
   (243: 6/6 FR; 256, 242: 0 frontów gładkich). Frezowany → bez okleiny; gładki lakierowany → PCV_2MM.
 - Dekory itodi PU1802, U504, U702 → zaślepki CZARNE, Rafix CZARNY (użytkownik). Zaślepki jasno-/ciemnoszare: sam kolor, bez kodu.
 - NCS S 2005-Y60 → baza biała.
-- Prowadnice Tandem: typ wkręta wg otworów w modelu — są otwory fi5 → EUROWKRĘT 6×8; tylko fi3 → wkręt 3,5×16 (256: fi3, 242: fi5); ilość na parę wg długości
+- Prowadnice Tandem: zawsze wkręt 3,5×16 (zmiana 04.12.2026, bez eurowkrętów); ilość na parę wg długości
   (270:8, 300:6, 350:6, 400:8, 450:8, 500:6, 550:6, 600:8 — tabela z lista_okuc.py).
 - Wkręty do zawiasów i adapterów TIP-ON: **3,5×16 (017.35.637)**, 2 na zawias i 2 na adapter (jak w IMOS).
   Wkręty 4×16 tylko do uchwytów (2/uchwyt) i nóżek.
@@ -105,3 +105,7 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - Sprzęgło TANDEM waży 0 g (jak w KondorApp, BEZ_WAGI).
 - Pozycje bez wagi w katalogu trafiają do uwag „Brak wagi…”.
 - **Zaślepek do minifix nie dajemy wcale** (zmiana 04.12.2026, zastępuje „zaślepki = złączki”).
+- Stabilizator ściany tylnej GTV WZ-SCTYLPR-WK: na plecy HDF 3 mm, co 30 cm po obwodzie — ceil(2×(DL+SZER)/300) na plecy.
+- Odbojnik samoprzylepny przezroczysty 10×3 mm (Häfele 356.22.420): tylko fronty NAKŁADANE (drzwi FR i fronty szuflad DF);
+  2 szt. na mały front, 3 szt. na duży (dłuższy bok ≥ 600 mm, stała ODBOJ_DUZY). Nakładane/wpuszczane wg typu zawiasów,
+  bez zawiasów wg opisu na rysunku; gdy brak — nakładane z uwagą.
