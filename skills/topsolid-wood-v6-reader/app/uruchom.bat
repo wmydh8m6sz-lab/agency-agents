@@ -1,11 +1,12 @@
 @echo off
 chcp 65001 >nul
 rem Przeciagnij paczke zip (albo folder z toc.dat) na ten plik.
-rem Wyniki trafiaja do folderu "wyniki" obok paczki.
+rem Wyniki trafiaja do folderu "wyniki" obok paczki - folder otworzy sie sam na koniec.
 set "HERE=%~dp0"
 if not exist "%HERE%paczka2bom.py" (
   echo Brak paczka2bom.py obok uruchom.bat.
-  echo uruchom.bat musi lezec w folderze app razem z paczka2bom.py, topsolid6.py i config.
+  echo Najpierw ROZPAKUJ caly zip paczka2bom ^(prawy klik - Wyodrebnij wszystkie^),
+  echo nie uruchamiaj uruchom.bat z wnetrza zipa.
   echo Na pulpit zrob SKROT: prawy klik na uruchom.bat - Wyslij do - Pulpit utworz skrot.
   pause
   exit /b
@@ -25,10 +26,27 @@ if not defined PY (
 )
 %PY% -c "import numpy, openpyxl, reportlab, PIL" 2>nul || %PY% -m pip install --user numpy openpyxl reportlab pillow
 if "%~1"=="" (
-  echo Przeciagnij paczke zip albo folder na plik uruchom.bat
+  echo Nie podano paczki.
+  echo PRZECIAGNIJ plik zip od Lukasza ^(albo folder z toc.dat^) NA ikonke uruchom.bat,
+  echo zamiast klikac uruchom.bat dwa razy.
   pause
   exit /b
 )
-for %%F in (%*) do %PY% "%HERE%paczka2bom.py" "%%~F" --out "%%~dpFwyniki"
+:next
+if "%~1"=="" goto done
+set "OUT=%~dp1wyniki"
+echo.
+echo === %~nx1
+%PY% "%HERE%paczka2bom.py" "%~1" --out "%OUT%"
+if errorlevel 1 (
+  echo.
+  echo !!! BLAD przy %~nx1 - zrob zrzut ekranu albo wyslij plik "%OUT%\BLAD.txt"
+) else (
+  echo Wyniki: %OUT%
+)
+if exist "%OUT%" start "" explorer "%OUT%"
+shift
+goto next
+:done
 echo.
 pause

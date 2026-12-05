@@ -15,6 +15,7 @@ import csv
 import datetime as dt
 import json
 import math
+import os
 import re
 import struct
 import sys
@@ -38,32 +39,57 @@ EDGE_STD, EDGE_LACQ = "PCV_1MM_1", "PCV_2MM"
 
 
 # ------------------------------------------------------------ wejście -------
-def open_package(path: Path, workdir: Path):
+def _long(p: Path) -> Path:
+    """Windows: prefiks długiej ścieżki omija limit 260 znaków ścieżki (paczki z WeTransfer mają długie nazwy bibliotek)."""
+    if os.name == "nt" and not str(p).startswith("\\\\?\\"):
+        return Path("\\\\?\\" + str(p.resolve()))
+    return p
+
+
+def open_packages(path: Path, workdir: Path):
+    """[(top, dft)] — po jednym na każdy toc.dat (zip od WeTransfer bywa z dwiema paczkami)."""
     if path.is_file() and path.suffix.lower() == ".zip":
+        wd = workdir.resolve()
         with zipfile.ZipFile(path) as z:
             for m in z.infolist():
-                target = (workdir / m.filename).resolve()
-                if not str(target).startswith(str(workdir.resolve())):
+                low = m.filename.lower()
+                # potrzebne tylko toc.dat, rysunek i model — bez bibliotek/obrazków (krótsze ścieżki, szybciej)
+                if m.is_dir() or not (low.endswith(("toc.dat", ".dft", ".top")) and "/libraries/" not in "/" + low):
+                    continue
+                target = (wd / m.filename).resolve()
+                if not str(target).startswith(str(wd)):
                     raise ValueError(f"niebezpieczna ścieżka w zip: {m.filename}")
-            z.extractall(workdir)
-        root = workdir
+                z.extract(m, _long(wd))
+        root = wd
     else:
         root = path
-    tocs = list(root.rglob("toc.dat"))
+    tocs = sorted(root.rglob("toc.dat"))
     if not tocs:
-        raise FileNotFoundError("brak toc.dat w paczce")
-    toc = tocs[0]
-    text = toc.read_bytes().decode("utf-16", "replace")
-    m = re.search(r"\$PROJECT_TOC_PATH\t([^\r\n]+)", text)
-    dft = (toc.parent / m.group(1).strip().replace("\\", "/")).resolve() if m else None
-    if not dft or not dft.exists():
-        dfts = list(root.rglob("*.dft"))
-        dft = dfts[0] if dfts else None
-    top = dft.with_suffix(".top") if dft else None
-    if not top or not top.exists():
-        tops = sorted(root.rglob("*.top"), key=lambda p: p.stat().st_size, reverse=True)
-        top = tops[0]
-    return top, dft
+        raise FileNotFoundError("brak toc.dat w paczce — to nie jest paczka Pack&Go z TopSolid")
+    out = []
+    for toc in tocs:
+        pkg = toc.parent
+        text = _long(toc).read_bytes().decode("utf-16", "replace")
+        m = re.search(r"\$PROJECT_TOC_PATH\t([^\r\n]+)", text)
+        dft = None
+        if m:
+            rel = m.group(1).strip().strip('"').replace("\\", "/")
+            dft = (pkg / rel).resolve()
+        if not dft or not dft.exists():
+            dfts = sorted((p for p in pkg.rglob("*.dft") if "libraries" not in p.relative_to(pkg).parts),
+                          key=lambda p: p.stat().st_size, reverse=True)
+            dft = dfts[0] if dfts else None
+        top = dft.with_suffix(".top") if dft else None
+        if not top or not top.exists():
+            tops = sorted((p for p in pkg.rglob("*.top") if "libraries" not in p.relative_to(pkg).parts),
+                          key=lambda p: p.stat().st_size, reverse=True)
+            if not tops:
+                continue
+            top = tops[0]
+        out.append((top, dft))
+    if not out:
+        raise FileNotFoundError("w paczce nie ma modelu .top")
+    return out
 
 
 # ------------------------------------------------------------ reguły --------
@@ -614,29 +640,21 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
         print(f"PDF okuć pominięty (brak biblioteki: {ex.name}) — pip install reportlab pillow")
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paczka", type=Path, help="zip od projektanta albo rozpakowany folder")
-    ap.add_argument("--tk", help="tydzień kalendarzowy (domyślnie z daty utworzenia projektu)")
-    ap.add_argument("--out", type=Path, default=Path("wyniki"))
-    a = ap.parse_args()
+def run_one(top: Path, dft, tk_arg, out: Path):
+    project = (dft or top).stem
+    top_raw = ts.decompress(_long(top).read_bytes())
+    top_str = ts.strings(top_raw)
+    dft_raw = ts.decompress(_long(dft).read_bytes()) if dft else b""
+    des_map, hw, notes = ts.dft_tables(ts.dft_texts(dft_raw)) if dft else ({}, [], [])
+    parts = ts.parts_table(top_raw)
+    codes = sorted({t for _, t in top_str if t.startswith("$Variant=")})
+    ts_elems = ts.elements(top_raw, top_str)
+    panels = ts.panel_elements(ts_elems, des_map, [h for h, _ in hw])
+    ts.assign_grain(top_raw, top_str, panels)
+    ts.mark_pockets(top_str, ts_elems, panels)
+    roots = ts.bom_roots(top_raw, top_str)
 
-    with tempfile.TemporaryDirectory() as tmp:
-        top, dft = open_package(a.paczka, Path(tmp))
-        project = (dft or top).stem
-        top_raw = ts.decompress(top.read_bytes())
-        top_str = ts.strings(top_raw)
-        dft_raw = ts.decompress(dft.read_bytes()) if dft else b""
-        des_map, hw, notes = ts.dft_tables(ts.dft_texts(dft_raw)) if dft else ({}, [], [])
-        parts = ts.parts_table(top_raw)
-        codes = sorted({t for _, t in top_str if t.startswith("$Variant=")})
-        ts_elems = ts.elements(top_raw, top_str)
-        panels = ts.panel_elements(ts_elems, des_map, [h for h, _ in hw])
-        ts.assign_grain(top_raw, top_str, panels)
-        ts.mark_pockets(top_str, ts_elems, panels)
-        roots = ts.bom_roots(top_raw, top_str)
-
-    tk = a.tk
+    tk = tk_arg
     cdate = ts.creation_date(top_str)
     if not tk and cdate:
         try:
@@ -650,7 +668,7 @@ def main() -> int:
     hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes,
                                             drill_diameters(top_raw))
     lacq = build_lacquer(bom, notes)
-    uwagi.insert(0, f"TK{tk} podpowiedziane z daty utworzenia projektu {cdate} — zmień parametrem --tk" if not a.tk else f"TK{tk} podane ręcznie")
+    uwagi.insert(0, f"TK{tk} podpowiedziane z daty utworzenia projektu {cdate} — zmień parametrem --tk" if not tk_arg else f"TK{tk} podane ręcznie")
     assumed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if "#oznaczenie_przypisane" in e.props)
     if assumed:
         uwagi.append("Oznaczenie przypisane po podobieństwie (brak na rysunku) — sprawdź: " + ", ".join(assumed))
@@ -668,11 +686,40 @@ def main() -> int:
     guessed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if e.grain_axis is None)
     if guessed:
         uwagi.append("Kierunek słojów nieodczytany z pliku (DL/SZER regułą — sprawdź): " + ", ".join(guessed))
-    write_outputs(a.out, stem, bom, hw_rows, weight, uwagi, lacq, notes)
+    write_outputs(out, stem, bom, hw_rows, weight, uwagi, lacq, notes)
     print(f"{stem}: {len(bom)} formatek, okucia {sum(1 for r in hw_rows if r['ilosc'])} pozycji, "
-          f"waga paczki {weight} kg, lakier {lacq['m2']} m² / zamówić {lacq['zam']} kg -> {a.out}")
+          f"waga paczki {weight} kg, lakier {lacq['m2']} m² / zamówić {lacq['zam']} kg -> {out}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("paczka", type=Path, help="zip od projektanta albo rozpakowany folder")
+    ap.add_argument("--tk", help="tydzień kalendarzowy (domyślnie z daty utworzenia projektu)")
+    ap.add_argument("--out", type=Path, default=Path("wyniki"))
+    a = ap.parse_args()
+
+    if not a.paczka.exists():
+        raise FileNotFoundError(f"nie ma takiego pliku/folderu: {a.paczka}")
+    a.out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="p2b") as tmp:
+        pkgs = open_packages(a.paczka, Path(tmp))
+        for top, dft in pkgs:
+            out = a.out / (dft or top).stem if len(pkgs) > 1 else a.out
+            run_one(top, dft, a.tk, out)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        import traceback
+        err = traceback.format_exc()
+        print("\nBŁĄD — wyślij ten tekst (albo plik BLAD.txt z folderu wyniki):\n" + err)
+        try:
+            o = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else Path("wyniki")
+            o.mkdir(parents=True, exist_ok=True)
+            (o / "BLAD.txt").write_text(" ".join(sys.argv) + "\n\n" + err, encoding="utf-8")
+        except Exception:
+            pass
+        sys.exit(1)
