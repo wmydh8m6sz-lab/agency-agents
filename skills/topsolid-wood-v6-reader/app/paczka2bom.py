@@ -152,6 +152,8 @@ def _material_model(e, main_decor: str | None, note: str | None) -> str:
     fin = (e.finish or "").strip()
     if is_lacquered(e, note):
         return f"MDF_{t}_L"
+    if re.match(r"HDF_\d+_\S+", fin):          # model ma już kod materiału (np. HDF_03_BIAŁY)
+        return fin
     if "HDF" in fin.upper() or t <= 4:
         colour = re.sub(r"(?i)hdf|\d+\s*mm", "", fin).strip().upper() or "BIAŁY"
         return f"HDF_{t:02d}_{colour}"
@@ -214,6 +216,8 @@ def build_bom(panels, project, tk, notes=()):
         dl, sz = length_width(e)
         gr = e.thickness
         ob = edges(e.designation, lacq, gr, lacq and is_milled_front(e))
+        if re.search(r"(?i)fornir", mat or ""):     # fornir (plecy w części otwartej) — bez PCV
+            ob = [""] * 4
         fmt = lambda v: f"{v:g}"  # noqa: E731
         rows.append({
             "NAZWA": f"{e.designation}_{e.eid}_A", "INDEKS_ELEMENTU": e.eid, "KOLEKCJA": f"{e.designation} ",
@@ -223,6 +227,16 @@ def build_bom(panels, project, tk, notes=()):
             "CAM_FILE_NAME": "", "CAM_FILE_NAME2": "", "_lakier": lacq,
             "_L": dl, "_W": sz, "_T": gr,
         })
+    # blendy z płyty (nie lakierowane): blenda 3 krawędzie, listwa blendy schowana za nią — bez okleiny (202);
+    # blenda lakierowana: PCV_2MM dookoła, listwa w innym kolorze widoczna — 3 krawędzie (243)
+    for r in rows:
+        d = r["KOLEKCJA"].strip()
+        if d == "blenda" and not r["_lakier"]:
+            r["OB1"], r["OB2"], r["OB3"], r["OB4"] = EDGE_STD, EDGE_STD, EDGE_STD, ""
+    if not any(r["KOLEKCJA"].strip() == "blenda" and r["_lakier"] for r in rows):
+        for r in rows:
+            if r["KOLEKCJA"].strip() == "listwa blendy" and not r["_lakier"]:
+                r["OB1"] = r["OB2"] = r["OB3"] = r["OB4"] = ""
     rows.sort(key=lambda r: r["NAZWA"])
     return rows
 
@@ -593,7 +607,8 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
     try:
         from pdf_okucia import write_pdf
         tk, _, proj = stem.partition("_")
-        u_ok = [u for u in uwagi if not u.startswith(("TK", "Materiał", "Kierunek", "Oznaczenie", "BRAK MATERIAŁU"))]
+        u_ok = [u for u in uwagi if not u.startswith(("TK", "Materiał", "Kierunek", "Oznaczenie", "BRAK MATERIAŁU",
+                                                        "FORMATKI BEZ"))]
         write_pdf(out / f"{stem}_OKUCIA.pdf", stem, proj, tk, main_rows, weight, u_ok, ZDJECIA, szuf_rows)
     except ImportError as ex:
         print(f"PDF okuć pominięty (brak biblioteki: {ex.name}) — pip install reportlab pillow")
@@ -619,6 +634,7 @@ def main() -> int:
         panels = ts.panel_elements(ts_elems, des_map, [h for h, _ in hw])
         ts.assign_grain(top_raw, top_str, panels)
         ts.mark_pockets(top_str, ts_elems, panels)
+        roots = ts.bom_roots(top_raw, top_str)
 
     tk = a.tk
     cdate = ts.creation_date(top_str)
@@ -644,6 +660,11 @@ def main() -> int:
     brak = sorted(r["NAZWA"] for r in bom if not r["MATERIAL"])
     if brak:
         uwagi.append("BRAK MATERIAŁU — uzupełnij ręcznie: " + ", ".join(brak))
+    got = {e.eid for e in panels}
+    brak_wym = sorted(f"{des_map.get(i, '?')}_{i}_A ({fin})" for i, _, fin in roots if i not in got and i in des_map)
+    if brak_wym:
+        uwagi.append("FORMATKI BEZ WYMIARU — są w modelu (komponent, np. plecy z wpustem), ale wymiaru nie da się odczytać,"
+                     " NIE MA ICH W CSV, dopisz ręcznie: " + ", ".join(brak_wym))
     guessed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if e.grain_axis is None)
     if guessed:
         uwagi.append("Kierunek słojów nieodczytany z pliku (DL/SZER regułą — sprawdź): " + ", ".join(guessed))

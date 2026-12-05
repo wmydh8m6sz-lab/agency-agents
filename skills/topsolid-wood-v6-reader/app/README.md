@@ -20,8 +20,19 @@ Wyjście:
 - `TK<tk>_<projekt>_OKUCIA.xlsx` — arkusze „Okucia” (katalog `config/katalog_okuc.json`, wagi, waga paczki),
   „Lakier” (m², kg) i „Uwagi” (notatki z rysunku + rzeczy do sprawdzenia).
 
+## Porównanie dwóch BOM-ów (poprawki)
+Zaznacz dwa pliki CSV (stary i nowy, np. od Łukasza) i przeciągnij je **razem** na `porownaj.bat`
+(albo `python porownaj.py STARY.CSV NOWY.CSV`). Za nowy uznawany jest plik z „popraw” w nazwie, inaczej młodszy.
+Wynik `POROWNANIE_<stary>_vs_<nowy>.xlsx` obok nowego pliku, arkusze:
+- **Zmienione** — inny wymiar / materiał / okleiny; też elementy z nowym numerem dopasowane po oznaczeniu i wymiarze,
+  w tym podział elementu na dwa (np. wieniec 1004 → 620 + 348),
+- **Dodane**, **Usunięte** (przy BOM-ie samej poprawki: „Nieobecne w nowym” — zwykle bez zmian),
+- **Nowy numer** (ten sam wymiar), **Bez zmian**,
+- **Uwagi** — błędy w CSV: materiał przeciągnięty w Excelu (ED W1000 18, 19, 20…), okleina na plecach, „ASSEMBLY”.
+
 Reguły: `../REGULY_OKUCIA_BOM.md`, format plików: `../FORMAT_TOP_V6.md`.
 
-Walidacja względem CSV z TopSolid: 256 — 41/41, 242 — 23/23, 243 — 74/74 formatek (indeks, nazwa, wymiary, materiał, okleiny),
+Walidacja względem CSV z TopSolid: 256 — 41/41, 242 — 23/23, 243 — 74/74, 202 — 77/80 formatek (3 plecy z komponentu
+bez wymiaru → uwagi) (indeks, nazwa, wymiary, materiał, okleiny),
 lakier 243 = 19,35 m² → 6,5 kg. Różnice celowe: grubości zamiast dat, cokół P oklejany dookoła, lakierowane → PCV_2MM,
 „HDF biały” → HDF_03_BIAŁY. Formatki bez ramy rozkroju (np. DF w 242) mają DL/SZER z reguły i są wypisane w „Uwagach”.

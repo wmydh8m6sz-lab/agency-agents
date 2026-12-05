@@ -45,3 +45,12 @@ Ten sam kontener. Teksty jako `R_TEXT` → wartość → nazwa czcionki:
 
 ## Czego nie ma w paczce (konfiguracja stacji TopSolid / szablon eksportu)
 - kody materiału w BOM (`ED PU1802 18`), okleiny (`PCV_1MM_1`), numer `TK46` → potrzebna tabela mapowań.
+
+## Lista formatek BOM: rekordy D_SH_OP_ROOT (202)
+Każda formatka BOM ma rekord `D_SH_OP_ROOT`, po którym idą `$property_bom_image`, `##…materiał bazowy`, wykończenie;
+id elementu = u32 pod offsetem +41 od początku napisu `D_SH_OP_ROOT` (`topsolid6.bom_roots`). Elementy z komponentów
+(np. `PLECY#V=ST_wpust_x2`) mają tylko ten rekord, bez `D_ELT` i bez gabarytu w pobliżu — aplikacja wypisuje je w uwagach
+„FORMATKI BEZ WYMIARU” (202: B 6317, 8061, 8064).
+Okucia/elementy kupowane z `$designation` (uchwyt drewniany, „Mocowanie drążka”, DOWEL, TRZPIEŃ, `$steel`) są odrzucane
+z formatek (`_NOT_PANEL`). Sieroty bez oznaczenia o przekroju pasującym do dwóch oznaczeń (blenda i cokół 50×18) dostają
+oznaczenie elementu o najbliższym numerze.

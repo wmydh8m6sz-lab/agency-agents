@@ -109,3 +109,10 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - Odbojnik samoprzylepny przezroczysty 10×3 mm (Häfele 356.22.420): tylko fronty NAKŁADANE (drzwi FR i fronty szuflad DF);
   na front ceil(dłuższy bok / 600 mm), min. 2 (stała ODBOJ_CO); np. 2527 mm → 5 szt. Nakładane/wpuszczane wg typu zawiasów,
   bez zawiasów wg opisu na rysunku; gdy brak — nakładane z uwagą.
+
+## BOM — uzupełnienia z projektu 202 (05.12.2026)
+- Blenda z płyty (nie lakierowana): 3 krawędzie PCV_1MM_1, listwa blendy (schowana) bez okleiny. Blenda lakierowana:
+  PCV_2MM dookoła, listwa blendy 3 krawędzie (243).
+- Plecy z forniru (FORNIR_19_MDF): bez okleiny PCV.
+- Materiał z modelu w postaci kodu (HDF_03_BIAŁY) przepisywany bez zmian.
+- 202 vs CSV Łukasza: 77/80 formatek, różnice tylko cokoły (u nas dookoła — celowo); 3 plecy z komponentu bez wymiaru w uwagach.

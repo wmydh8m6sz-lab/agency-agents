@@ -262,6 +262,25 @@ def dft_tables(texts):
 _PANEL_MAT = re.compile(r"(?i)mdf|hdf|wood%|\$acer|pb_|mel|%moje%|plyt|płyt|sklejk|ply")
 
 
+# oznaczenia, które są okuciem / elementem kupowanym, a nie formatką (202: uchwyty drewniane, mocowanie drążka, kołki)
+_NOT_PANEL = re.compile(r"(?i)^(uchwyt|mocowanie|dowel|ko[łl]ek|trzpie|mimo[sś]r|minifix|rafix|wkr[eę]t|zawias|prowadn|"
+                        r"tandem|n[oó][żz]k|drą[żz]ek|dr[aą]zek|\d{4}_\d\d_\d\d)")
+
+
+def bom_roots(raw: bytes, strs=None) -> list[tuple[int, str, str]]:
+    """Formatki wg rekordów D_SH_OP_ROOT z $property_bom_image (id, materiał bazowy, wykończenie).
+    Obejmuje też elementy z komponentów (np. plecy z wpustem), które nie mają własnego D_ELT."""
+    strs = strs or strings(raw)
+    out = []
+    for k, (o, t) in enumerate(strs):
+        if t != "D_SH_OP_ROOT" or k + 3 >= len(strs):
+            continue
+        nx = [x for _, x in strs[k + 1:k + 4]]
+        if nx[0] == "$property_bom_image" and nx[1].startswith("##"):
+            out.append((struct.unpack_from("<I", raw, o + 41)[0], nx[1], nx[2]))
+    return out
+
+
 def panel_elements(elems: list[Element], dft_designations: dict[int, str], hardware_names=()) -> list[Element]:
     """Elements that are formatki in the cutting BOM (verified 41/41 on project 256)."""
     hw = {h.lower() for h in hardware_names}
@@ -276,7 +295,8 @@ def panel_elements(elems: list[Element], dft_designations: dict[int, str], hardw
         if not e.designation and e.kind == "#part" and e.box and "$property_bom_image" in e.props[:4]:
             orphans.append(e)
             continue
-        if not e.designation or e.designation.lower() in hw or not e.box:
+        if not e.designation or e.designation.lower() in hw or not e.box or _NOT_PANEL.match(e.designation) \
+                or e.base_material in ("$steel", "$aluminium", "$plastic"):
             continue
         head = e.props[:6]
         if e.kind == "#part":
@@ -287,7 +307,10 @@ def panel_elements(elems: list[Element], dft_designations: dict[int, str], hardw
             out.append(e)
     # formatka bez oznaczenia: jednoznaczne oznaczenie innej formatki o tym samym wykończeniu i przekroju
     for e in orphans:
-        names = {o.designation for o in out if o.finish == e.finish and sorted(o.box)[:2] == sorted(e.box)[:2]}
+        cand = [o for o in out if o.finish == e.finish and sorted(o.box)[:2] == sorted(e.box)[:2]]
+        names = {o.designation for o in cand}
+        if len(names) > 1:   # np. blenda i cokół 50×18: weź oznaczenie elementu o najbliższym numerze (ten sam moduł)
+            names = {min(cand, key=lambda o: abs(o.eid - e.eid)).designation}
         if len(names) == 1:
             e.designation = names.pop()
             e.props = e.props + ["#oznaczenie_przypisane"]
