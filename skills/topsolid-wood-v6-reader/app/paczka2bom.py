@@ -413,7 +413,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
         add(36, n_eu, "prowadnice → wkręt 3,5×16 (decyzja Rafała 04.12.2026, bez eurowkrętów); ilość wg długości")
         screw_for.append("prowadnice")
         add(89, 2 * pairs, "formuła: 2 (lewe + prawe) × szuflada")
-        add(90, 2 * pairs, "formuła: 2 × szuflada (mocowanie frontu)")
+        add(90, 2 * pairs, "formuła: 2 × szuflada (śruby do regulatorów montowanych we froncie)")
     # stabilizator pleców: plecy HDF 3 mm, co 30 cm po obwodzie
     hdf = [e for e in panels if e.designation.upper() == "B" and e.thickness <= 4]
     if hdf:

@@ -95,7 +95,7 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 
 ## Uwagi Rafała do 256 (04.12.2026)
 - Sprzęgło TANDEM T51.1700.04 (Blum): 2 szt. (lewe + prawe) na szufladę.
-- Regulatora frontu 295.1000 nie dajemy (zmiana 04.12.2026). Śruba M4×25 łeb podkładkowy (022.35.252): 2 na szufladę.
+- Regulatora frontu 295.1000 nie dajemy do okuć — regulatory są montowane we fronty na produkcji (04.12.2026). Śruba M4×25 łeb podkładkowy (022.35.252) zostaje: 2 na szufladę.
 - Nóżka NS-45: 3 wkręty 3,5×16 na sztukę (10 nóżek → 30), bez muf M8 / wkrętów M6.
 - Wkręt 3,5×16 zbiorczo: zawiasy, adaptery TIP-ON, prowadnice (gdy fi3), nóżki NS-45.
 - Opakowanie + instrukcja + dodatki: 220 g.
