@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="color-scheme" content="light dark">
+  <title>ATS — Panel inwestycyjny</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <!-- Logowanie -->
+  <div id="login-view" class="login-wrap hidden">
+    <form id="login-form" class="card login" autocomplete="on">
+      <h1>Panel inwestycyjny</h1>
+      <p class="muted small">Logowanie wymaga hasła i kodu z aplikacji uwierzytelniającej (2FA).</p>
+      <label class="field">Użytkownik<input name="username" autocomplete="username" required></label>
+      <label class="field">Hasło<input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="field">Kod 2FA<input name="totp" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
+      <button class="btn primary" type="submit">Zaloguj</button>
+      <p id="login-error" class="bad small"></p>
+    </form>
+  </div>
+
+  <!-- Aplikacja -->
+  <div id="app" class="hidden">
+    <div id="mode-bar" class="mode-bar paper" role="status" aria-live="polite"><span class="dot"></span><span id="mode-text">—</span></div>
+    <header class="top">
+      <div class="top-inner">
+        <h1>ATS</h1>
+        <span id="env-pill" class="pill">—</span>
+        <span class="grow"></span>
+        <button id="theme-btn" class="icon" title="Tryb jasny / ciemny" aria-label="Przełącz motyw"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+        <button id="kill-btn" class="kill" title="Natychmiast blokuje składanie nowych zleceń"><span class="long">STOP — KILL SWITCH</span><span class="short">STOP</span></button>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-view="overview" aria-selected="true">Przegląd</button>
+        <button role="tab" data-view="positions">Pozycje</button>
+        <button role="tab" data-view="proposals">Propozycje</button>
+        <button role="tab" data-view="orders">Transakcje</button>
+        <button role="tab" data-view="risk">Ryzyko i limity</button>
+        <button role="tab" data-view="backtest">Backtesty</button>
+        <button role="tab" data-view="settings">Tryb pracy</button>
+        <button role="tab" data-view="audit">Audyt</button>
+      </nav>
+    </header>
+
+    <main>
+      <div id="alerts"></div>
+
+      <section class="view" id="view-overview">
+        <div class="grid g4 money">
+          <div class="card stat hero"><div class="label">Wartość portfela</div><div class="value num" id="s-equity">—</div><div class="sub num" id="s-equity-pln">—</div></div>
+          <div class="card stat"><div class="label">Zainwestowany kapitał</div><div class="value num" id="s-invested">—</div><div class="sub num" id="s-invested-pln">—</div></div>
+          <div class="card stat"><div class="label">Dostępna gotówka</div><div class="value num" id="s-cash">—</div><div class="sub num" id="s-cash-pln">—</div></div>
+          <div class="card stat"><div class="label">Zysk / strata</div><div class="value num" id="s-pnl">—</div><div class="sub num" id="s-pnl-pln">—</div></div>
+        </div>
+        <div class="grid g4">
+          <div class="card stat"><div class="label">Dziś</div><div class="value num" id="p-day">—</div></div>
+          <div class="card stat"><div class="label">Tydzień</div><div class="value num" id="p-week">—</div></div>
+          <div class="card stat"><div class="label">Miesiąc</div><div class="value num" id="p-month">—</div></div>
+          <div class="card stat"><div class="label">Rok</div><div class="value num" id="p-year">—</div></div>
+        </div>
+        <div class="card">
+          <div class="row-flex"><h2>Wartość portfela vs indeksy</h2><span class="spacer"></span><span class="tiny">indeksowane do 100 na początek okresu</span></div>
+          <div id="equity-chart" class="chart"></div>
+          <p class="tiny" id="equity-empty"></p>
+        </div>
+        <div class="grid g3">
+          <div class="card stat"><div class="label">Poziom ryzyka</div><div class="value" id="s-risk">—</div><div class="sub" id="s-risk-sub"></div></div>
+          <div class="card stat"><div class="label">Koszty transakcyjne (prowizje + FX)</div><div class="value num" id="s-costs">—</div><div class="sub num" id="s-costs-sub"></div></div>
+          <div class="card stat"><div class="label">Koszt AI w tym miesiącu</div><div class="value num" id="s-llm">—</div><div class="sub" id="s-llm-sub"></div></div>
+        </div>
+        <div class="card"><h2>Ostatnie propozycje</h2><div class="table-wrap" id="recent-proposals"></div></div>
+      </section>
+
+      <section class="view hidden" id="view-positions">
+        <div class="card"><h2>Posiadane instrumenty</h2><div class="table-wrap" id="positions-table"></div></div>
+        <div class="card"><h2>Zlecenia oczekujące</h2><div class="table-wrap" id="open-orders"></div></div>
+      </section>
+
+      <section class="view hidden" id="view-proposals">
+        <div class="card">
+          <div class="row-flex"><h2>Propozycje inwestycyjne</h2><span class="spacer"></span>
+            <select id="prop-filter"><option value="">Wszystkie</option><option value="PENDING_APPROVAL">Do zatwierdzenia</option><option value="EXECUTED">Zrealizowane</option><option value="NO_ACTION">Bez działania</option><option value="BLOCKED_BY_RISK">Zablokowane przez ryzyko</option><option value="REJECTED">Odrzucone</option></select>
+          </div>
+          <div class="row-flex small"><span class="muted">Analiza na żądanie:</span><select id="analyze-symbol"></select><button class="btn" id="analyze-btn">Uruchom analizę</button></div>
+          <div class="table-wrap" id="proposals-table"></div>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-orders">
+        <div class="card"><h2>Historia transakcji</h2><div class="table-wrap" id="orders-table"></div></div>
+      </section>
+
+      <section class="view hidden" id="view-risk">
+        <div class="card"><h2>Wykorzystanie limitów</h2><div id="risk-util"></div></div>
+        <div class="card">
+          <h2>Ustawienia limitów</h2>
+          <p class="small muted">Zaostrzenie działa natychmiast. Poluzowanie wymaga kodu 2FA (w trybie LIVE — dodatkowo okres karencji). Wartości nie mogą przekroczyć sufitów z pliku <code>config/risk_limits.yaml</code>, którego aplikacja nie może zmienić.</p>
+          <form id="limits-form"><div class="table-wrap" id="limits-table"></div>
+            <div class="row-flex"><label class="field">Kod 2FA (wymagany przy poluzowaniu)<input name="totp" inputmode="numeric" autocomplete="one-time-code"></label><button class="btn primary" type="submit">Zapisz limity</button></div>
+          </form>
+        </div>
+        <div class="card"><h2>Twarde zakazy (w kodzie — niezmienne z panelu)</h2><div id="prohibitions" class="row-flex"></div></div>
+      </section>
+
+      <section class="view hidden" id="view-backtest">
+        <div class="card">
+          <div class="row-flex"><h2>Testy historyczne (walk-forward, out-of-sample, po kosztach)</h2><span class="spacer"></span>
+            <select id="bt-set"><option value="daily">NASDAQ (dzienne)</option><option value="monthly">S&amp;P 500 (miesięczne)</option></select></div>
+          <div id="bt-chart" class="chart"></div>
+          <p class="tiny">Skala logarytmiczna. Wartość 1 = kapitał początkowy. Szczegóły: docs/06-backtest-raport.md</p>
+        </div>
+        <div class="card"><h2>Wskaźniki</h2><div class="table-wrap" id="bt-table"></div></div>
+      </section>
+
+      <section class="view hidden" id="view-settings">
+        <div class="card">
+          <h2>Tryb pracy</h2>
+          <p id="mode-desc" class="muted"></p>
+          <div class="grid g2">
+            <label class="field">Nowy tryb<select id="mode-select">
+              <option value="RESEARCH">RESEARCH — wyłącznie analiza</option>
+              <option value="PAPER">PAPER TRADING — pieniądze wirtualne</option>
+              <option value="LIVE_APPROVAL">LIVE APPROVAL — rzeczywiste, po zatwierdzeniu</option>
+              <option value="LIVE_AUTO">LIVE AUTOMATIC — rzeczywiste, w mandacie</option></select></label>
+            <label class="field">Kod 2FA (tryby LIVE)<input id="mode-totp" inputmode="numeric" autocomplete="one-time-code"></label>
+          </div>
+          <label class="field" id="mode-confirm-wrap">Fraza potwierdzająca (tryby LIVE)<input id="mode-confirm" autocomplete="off"></label>
+          <button class="btn primary" id="mode-btn">Zmień tryb</button>
+          <p class="small muted" id="live-gate"></p>
+        </div>
+        <div class="card">
+          <h2>Mandat inwestycyjny (LIVE AUTOMATIC)</h2>
+          <p id="mandate-status" class="small"></p>
+          <div class="row-flex"><input id="mandate-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="mandate-btn">Zatwierdź bieżącą wersję mandatu</button></div>
+        </div>
+        <div class="card">
+          <h2>Wstrzymanie i kill switch</h2>
+          <p id="halt-status" class="small"></p>
+          <div class="row-flex"><input id="resume-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code">
+            <button class="btn" id="resume-btn">Wznów handel</button><button class="btn" id="release-btn">Zwolnij kill switch</button></div>
+        </div>
+        <div class="card"><div class="row-flex"><h2>Sesja</h2><span class="spacer"></span><button class="btn" id="logout-btn">Wyloguj</button></div></div>
+      </section>
+
+      <section class="view hidden" id="view-audit">
+        <div class="card"><div class="row-flex"><h2>Dziennik audytowy</h2><span class="spacer"></span><span id="chain-status" class="pill">—</span></div><div class="table-wrap" id="audit-table"></div></div>
+        <div class="card"><h2>Koszty AI według agentów</h2><div class="table-wrap" id="llm-costs"></div></div>
+        <div class="card"><h2>Powiadomienia</h2><div class="table-wrap" id="notifications"></div></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="proposal-dialog" class="wide-dialog"><div class="dlg" id="proposal-body"></div></dialog>
+  <dialog id="kill-dialog"><form method="dialog" class="dlg">
+    <h2>Zatrzymać handel?</h2>
+    <p class="muted">KILL SWITCH natychmiast zablokuje składanie nowych zleceń i anuluje oczekujące zlecenia kupna. Zlecenia ochronne (stop-loss) pozostaną aktywne. Zwolnienie wymaga kodu 2FA.</p>
+    <label class="field">Powód (opcjonalnie)<input id="kill-reason"></label>
+    <div class="actions"><button class="btn" value="cancel">Anuluj</button><button class="btn danger" value="ok" id="kill-confirm">Zatrzymaj handel</button></div>
+  </form></dialog>
+</body>
+</html>

@@ -1,0 +1,50 @@
+# SUFITY LIMITÓW RYZYKA — plik edytuje wyłącznie właściciel systemu na serwerze.
+# Kontener aplikacji montuje ten plik TYLKO DO ODCZYTU. Agenci AI nie mają
+# możliwości jego zmiany. Panel pozwala ustawić limity aktywne, ale zawsze
+# NIE LUŹNIEJSZE niż poniższe sufity (zaostrzenie: natychmiast; poluzowanie:
+# wymaga 2FA i wchodzi w życie po okresie karencji).
+#
+# Kwoty w walucie rachunku maklerskiego (base_currency), procenty jako ułamki.
+version: 1
+base_currency: USD
+
+capital:
+  max_investable_capital: 10000      # maks. łączna wartość pozycji
+  min_cash_reserve_pct: 0.10         # min. rezerwa gotówkowa (udział w wartości portfela)
+
+orders:
+  max_order_value: 1500              # maks. wartość pojedynczego zlecenia
+  max_trades_per_day: 6
+  max_order_pct_of_adv: 0.005        # maks. 0,5% średniego dziennego obrotu (płynność)
+  max_price_deviation_pct: 0.03      # limit ceny vs ostatni kurs (ochrona przed błędem ceny)
+  max_notional_mismatch_pct: 0.01    # ilość×cena vs zamierzona kwota (ochrona przed błędem ilości)
+  allowed_order_types: [limit, stop, stop_limit]   # bez zleceń market (poślizg)
+
+costs:
+  max_commission_pct: 0.005          # prowizja / wartość zlecenia
+  max_fx_cost_pct: 0.005             # koszt przewalutowania / wartość
+  max_total_cost_pct: 0.008          # prowizja + FX + szacowany spread
+
+exposure:
+  max_position_pct: 0.10             # maks. udział jednej spółki w portfelu
+  max_sector_pct: 0.30               # maks. udział jednego sektora
+  max_positions: 20
+
+loss:
+  max_daily_loss_pct: 0.02
+  max_weekly_loss_pct: 0.05
+  max_drawdown_pct: 0.15             # od szczytu wartości portfela
+
+exits:
+  require_stop_loss: true
+  default_stop_loss_pct: 0.08
+  max_stop_loss_pct: 0.15            # stop dalej niż 15% od ceny wejścia jest odrzucany
+  default_take_profit_pct: 0.25
+
+data:
+  max_quote_age_seconds: 900
+  max_account_state_age_seconds: 300
+
+approval:
+  proposal_ttl_minutes: 240          # propozycja wygasa, jeśli nie zatwierdzona
+  live_limit_loosening_cooldown_hours: 24

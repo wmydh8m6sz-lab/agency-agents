@@ -1,0 +1,2 @@
+# Opcjonalnie: adapter Interactive Brokers (audyt statyczny ib_async 3.0.0 — patrz docs/01-research-github.md).
+ib_async==3.0.0

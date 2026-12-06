@@ -1,0 +1,124 @@
+"""Konfiguracja aplikacji.
+
+Sekrety (klucze API, hasła) są czytane WYŁĄCZNIE ze zmiennych środowiskowych
+lub plików Docker secrets (/run/secrets/*). Nigdy nie są logowane ani
+zapisywane w repozytorium. Patrz docs/05-bezpieczenstwo.md.
+"""
+
+from __future__ import annotations
+
+import enum
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class Environment(str, enum.Enum):
+    TEST = "test"  # środowisko testowe / paper — nigdy nie łączy się z rachunkiem rzeczywistym
+    PROD = "prod"  # środowisko produkcyjne — jedyne, w którym technicznie możliwy jest handel realny
+
+
+class TradingMode(str, enum.Enum):
+    RESEARCH = "RESEARCH"
+    PAPER = "PAPER"
+    LIVE_APPROVAL = "LIVE_APPROVAL"
+    LIVE_AUTO = "LIVE_AUTO"
+
+    @property
+    def is_live(self) -> bool:
+        return self in (TradingMode.LIVE_APPROVAL, TradingMode.LIVE_AUTO)
+
+    @property
+    def label_pl(self) -> str:
+        return {
+            "RESEARCH": "Analiza (bez transakcji)",
+            "PAPER": "Paper trading — pieniądze wirtualne",
+            "LIVE_APPROVAL": "LIVE — pieniądze rzeczywiste, po zatwierdzeniu",
+            "LIVE_AUTO": "LIVE — pieniądze rzeczywiste, automatycznie w mandacie",
+        }[self.value]
+
+
+def _secret_file(name: str) -> str | None:
+    """Docker secrets: /run/secrets/<name>."""
+    p = Path("/run/secrets") / name
+    if p.is_file():
+        return p.read_text().strip()
+    return None
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="ATS_", env_file=None, extra="ignore")
+
+    env: Environment = Environment.TEST
+    database_url: str = f"sqlite:///{ROOT / 'var' / 'ats.db'}"
+    risk_limits_file: Path = ROOT / "config" / "risk_limits.yaml"
+    mandate_file: Path = ROOT / "config" / "mandate.yaml"
+    universe_file: Path = ROOT / "config" / "universe.yaml"
+    skills_dir: Path = ROOT / "skills"
+    # Plik-flaga kill switcha — działa nawet przy awarii bazy danych.
+    kill_switch_file: Path = ROOT / "var" / "KILL_SWITCH"
+
+    # Bramka handlu rzeczywistego na poziomie serwera. Domyślnie wyłączona.
+    # Włączenie wymaga zmiany konfiguracji serwera przez właściciela ORAZ
+    # potwierdzenia 2FA w panelu. Agent AI nie ma dostępu do tej zmiennej.
+    live_trading_enabled: bool = False
+
+    broker: str = "paper"  # paper | alpaca | ibkr
+    base_currency: str = "USD"  # waluta rachunku maklerskiego
+    report_currency: str = "PLN"
+
+    # LLM
+    llm_enabled: bool = True
+    llm_model: str = "claude-opus-5-5"
+    llm_effort: str = "medium"
+    llm_max_tokens: int = 16000
+    llm_monthly_budget_usd: float = 60.0
+
+    # Panel
+    session_secret: SecretStr = SecretStr("")
+    admin_username: str = "admin"
+    admin_password_hash: str = ""  # argon2
+    admin_totp_secret: SecretStr = SecretStr("")
+    cookie_secure: bool = True
+    allowed_origins: list[str] = Field(default_factory=list)
+
+    # Powiadomienia
+    ntfy_url: str = ""  # np. https://ntfy.sh/<losowy-temat> albo własny serwer
+    telegram_chat_id: str = ""
+
+    # Dane
+    # Dane demonstracyjne (syntetyczne) — tylko do podglądu panelu bez kluczy API; zablokowane w PROD.
+    demo_data: bool = False
+    max_quote_age_seconds: int = 900
+    data_dir: Path = ROOT / "var" / "data"
+
+    def secret(self, name: str) -> str | None:
+        """Pobiera sekret z /run/secrets lub zmiennej środowiskowej (np. ALPACA_API_KEY)."""
+        return _secret_file(name.lower()) or os.environ.get(name.upper()) or None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()
+    if not s.session_secret.get_secret_value():
+        sec = s.secret("ATS_SESSION_SECRET")
+        if sec:
+            s.session_secret = SecretStr(sec)
+    if not s.admin_totp_secret.get_secret_value():
+        sec = s.secret("ATS_ADMIN_TOTP_SECRET")
+        if sec:
+            s.admin_totp_secret = SecretStr(sec)
+    if not s.admin_password_hash:
+        s.admin_password_hash = s.secret("ATS_ADMIN_PASSWORD_HASH") or ""
+    # Twarda reguła: środowisko TEST nigdy nie dopuszcza handlu rzeczywistego.
+    if s.env == Environment.TEST:
+        s.live_trading_enabled = False
+    if s.env == Environment.PROD and s.demo_data:
+        raise RuntimeError("ATS_DEMO_DATA jest niedozwolone w środowisku produkcyjnym")
+    (ROOT / "var").mkdir(exist_ok=True)
+    return s

@@ -1,0 +1,20 @@
+# Uniwersum instrumentów. Tylko akcje gotówkowe i ETF-y (bez dźwigni).
+# UWAGA (PRIIPs/KID): klient detaliczny z UE zwykle NIE kupi amerykańskich ETF-ów
+# (np. SPY, QQQ) u brokera z UE — używaj odpowiedników UCITS (np. CSPX, CNDX).
+# Pola: symbol, exchange, currency, asset_class, sector, name
+instruments:
+  - {symbol: AAPL,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Apple}
+  - {symbol: MSFT,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Microsoft}
+  - {symbol: NVDA,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: NVIDIA}
+  - {symbol: GOOGL, exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Communication, name: Alphabet}
+  - {symbol: AMZN,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: Amazon}
+  - {symbol: JPM,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: JPMorgan Chase}
+  - {symbol: JNJ,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: Johnson & Johnson}
+  - {symbol: XOM,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Energy, name: Exxon Mobil}
+  - {symbol: PG,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Staples, name: Procter & Gamble}
+  - {symbol: V,     exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: Visa}
+  - {symbol: CSPX,  exchange: LSE,    currency: USD, asset_class: etf_ucits, sector: Broad Market, name: iShares Core S&P 500 UCITS (Acc)}
+  - {symbol: CNDX,  exchange: LSE,    currency: USD, asset_class: etf_ucits, sector: Broad Market, name: iShares NASDAQ 100 UCITS (Acc)}
+benchmarks:
+  - {symbol: SPY, name: S&P 500}
+  - {symbol: QQQ, name: NASDAQ 100}

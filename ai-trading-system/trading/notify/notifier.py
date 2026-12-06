@@ -1,0 +1,43 @@
+"""Powiadomienia: ntfy (push na iPhone przez aplikację ntfy), Telegram, log.
+
+Treść powiadomień nigdy nie zawiera sekretów (przechodzi przez redact()).
+Błąd wysyłki nie przerywa pracy systemu (ale jest logowany).
+"""
+
+from __future__ import annotations
+
+import logging
+
+import httpx
+
+from ..audit.log import redact
+from ..config import get_settings
+
+log = logging.getLogger("ats.notify")
+_sent: list[dict] = []  # bufor ostatnich powiadomień (podgląd w panelu/testach)
+
+
+def notify(title: str, message: str, priority: str = "default") -> None:
+    title, message = redact(title), redact(message)
+    _sent.append({"title": title, "message": message, "priority": priority})
+    del _sent[:-200]
+    log.warning("POWIADOMIENIE [%s] %s: %s", priority, title, message)
+    st = get_settings()
+    if st.ntfy_url:
+        try:
+            httpx.post(st.ntfy_url, content=message.encode(), timeout=5,
+                       headers={"Title": title.encode("ascii", "replace").decode(),
+                                "Priority": {"high": "5", "default": "3", "low": "2"}.get(priority, "3")})
+        except httpx.HTTPError as e:
+            log.error("ntfy: %s", type(e).__name__)
+    token = st.secret("TELEGRAM_BOT_TOKEN")
+    if token and st.telegram_chat_id:
+        try:
+            httpx.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=5,
+                       json={"chat_id": st.telegram_chat_id, "text": f"{title}\n{message}"})
+        except httpx.HTTPError as e:
+            log.error("telegram: %s", type(e).__name__)
+
+
+def recent() -> list[dict]:
+    return list(reversed(_sent))

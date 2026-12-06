@@ -1,0 +1,102 @@
+# ATS — kompozycja usług. Domyślnie: środowisko TEST + PAPER TRADING.
+# Uruchomienie: `make secrets` (jednorazowo) → `docker compose up -d --build`.
+# Panel nasłuchuje tylko na 127.0.0.1 — dostęp z zewnątrz wyłącznie przez reverse proxy z TLS (Caddy) lub Tailscale/WireGuard.
+
+x-app: &app
+  build: .
+  image: ats:latest
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    ATS_DATABASE_URL: "postgresql+psycopg://ats:{db_password}@postgres:5432/ats"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - ./config:/app/config:ro        # sufity limitów, mandat, uniwersum — aplikacja nie może ich zmienić
+    - ats_var:/app/var                # cache danych, plik kill switcha, dziennik audytowy JSONL
+  depends_on:
+    postgres: { condition: service_healthy }
+  secrets:
+    - postgres_password
+    - ats_session_secret
+    - ats_admin_password_hash
+    - ats_admin_totp_secret
+    - anthropic_api_key
+    - alpaca_api_key
+    - alpaca_api_secret
+    - ats_sec_user_agent
+    - telegram_bot_token
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ats
+      POSTGRES_DB: ats
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ats -d ats"]
+      interval: 10s
+      retries: 10
+    networks: [internal]
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [internal, egress]
+
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "trading.scheduler.jobs"]
+    healthcheck: { disable: true }
+    networks: [internal, egress]
+
+  watchdog:
+    <<: *app
+    command: ["python", "scripts/watchdog.py"]
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+      api: { condition: service_started }
+    networks: [internal, egress]
+
+  # Opcjonalnie (etap LIVE z IBKR): IB Gateway z IBC. Włączany profilem: `docker compose --profile ibkr up -d`.
+  # Obraz zewnętrzny — przed użyciem przypnij digest (@sha256:...) po audycie. Port API tylko w sieci wewnętrznej.
+  ib-gateway:
+    profiles: [ibkr]
+    image: ghcr.io/gnzsnz/ib-gateway:stable
+    restart: unless-stopped
+    environment:
+      TRADING_MODE: paper            # paper | live — zmiana na live wyłącznie po zgodzie właściciela
+      READ_ONLY_API: "no"
+      TWS_USERID_FILE: /run/secrets/ibkr_username
+      TWS_PASSWORD_FILE: /run/secrets/ibkr_password
+    secrets: [ibkr_username, ibkr_password]
+    networks: [internal]
+
+networks:
+  internal: { internal: true }
+  egress: {}
+
+volumes:
+  pg_data: {}
+  ats_var: {}
+
+# Pliki sekretów w ./secrets (uprawnienia 600, katalog w .gitignore). Puste plik = funkcja wyłączona.
+secrets:
+  postgres_password: { file: ./secrets/postgres_password }
+  ats_session_secret: { file: ./secrets/ats_session_secret }
+  ats_admin_password_hash: { file: ./secrets/ats_admin_password_hash }
+  ats_admin_totp_secret: { file: ./secrets/ats_admin_totp_secret }
+  anthropic_api_key: { file: ./secrets/anthropic_api_key }
+  alpaca_api_key: { file: ./secrets/alpaca_api_key }
+  alpaca_api_secret: { file: ./secrets/alpaca_api_secret }
+  ats_sec_user_agent: { file: ./secrets/ats_sec_user_agent }
+  telegram_bot_token: { file: ./secrets/telegram_bot_token }
+  ibkr_username: { file: ./secrets/ibkr_username }
+  ibkr_password: { file: ./secrets/ibkr_password }

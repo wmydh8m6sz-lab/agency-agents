@@ -1,0 +1,250 @@
+"""Harmonogram 24/7 (APScheduler) z monitoringiem i bezpiecznym odzyskiwaniem.
+
+Uruchomienie: `python -m trading.scheduler.jobs` (osobny kontener `scheduler`).
+
+Bezpieczeństwo pracy ciągłej:
+- dzierżawa (lease) w bazie — tylko jedna instancja harmonogramu działa naraz,
+- max_instances=1, coalesce=True — brak nakładających się i zdublowanych uruchomień,
+- przy starcie: rekonsyliacja zleceń; zlecenia UNKNOWN ⇒ wstrzymanie handlu,
+- heartbeat co minutę; niezależny watchdog (scripts/watchdog.py) alarmuje przy braku heartbeatu,
+- każdy błąd zadania ⇒ wpis JobRun + powiadomienie; nieobsłużony błąd w monitoringu ⇒ wstrzymanie handlu.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import os
+import socket
+import traceback
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from ..agents.pipeline import DecisionPipeline
+from ..audit.log import audit
+from ..audit.review import run_review
+from ..brokers.factory import make_broker, make_quotes
+from ..config import Settings, TradingMode, get_settings
+from ..data.providers import AlpacaDataProvider, DataError
+from ..db import EquitySnapshot, JobRun, Order, get_state, init_engine, session, set_state, utcnow
+from ..execution.oms import OMS, build_snapshot
+from ..notify.notifier import notify
+from ..risk import state as rstate
+from ..risk.engine import RiskEngine
+from ..risk.service import active_limits, load_benchmarks, load_universe
+
+log = logging.getLogger("ats.scheduler")
+NY = ZoneInfo("America/New_York")
+HOLDER = f"{socket.gethostname()}:{os.getpid()}"
+
+
+class CachedHistory:
+    """Świece dzienne z dostawcy z cache w pamięci (1 pobranie/dzień/symbol)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self._c: dict[tuple, pd.DataFrame] = {}
+
+    def get_daily_bars(self, symbol, start, end=None):
+        k = (symbol, dt.date.today())
+        if k not in self._c:
+            self._c[k] = self.inner.get_daily_bars(symbol, start, end)
+        return self._c[k]
+
+
+class _NoHistory:
+    def get_daily_bars(self, symbol, start, end=None):
+        raise DataError("Brak dostawcy świec (skonfiguruj klucze Alpaca)")
+
+
+_hist = None
+
+
+def history_provider(st: Settings):
+    global _hist
+    if _hist is None and st.demo_data:
+        from ..data.demo import DemoHistory
+
+        _hist = DemoHistory()
+    if _hist is None:
+        key, sec = st.secret("ALPACA_API_KEY"), st.secret("ALPACA_API_SECRET")
+        _hist = CachedHistory(AlpacaDataProvider(key, sec) if key and sec else _NoHistory())
+    return _hist
+
+
+def market_open_now() -> bool:
+    now = dt.datetime.now(NY)
+    return now.weekday() < 5 and dt.time(9, 30) <= now.time() <= dt.time(16, 0)
+
+
+def _lease(s, ttl_s: int = 180) -> bool:
+    cur = get_state(s, "scheduler_lease")
+    now = utcnow()
+    if cur and cur.get("holder") != HOLDER and dt.datetime.fromisoformat(cur["until"]) > now:
+        return False
+    set_state(s, "scheduler_lease", {"holder": HOLDER, "until": (now + dt.timedelta(seconds=ttl_s)).isoformat()})
+    s.commit()
+    return True
+
+
+def job(name: str, halt_on_error: bool = False):
+    def deco(fn):
+        def wrapper():
+            st = get_settings()
+            with session() as s:
+                if not _lease(s):
+                    log.warning("Inna instancja harmonogramu aktywna — pomijam %s", name)
+                    return
+                run = JobRun(job=name)
+                s.add(run)
+                s.commit()
+                try:
+                    detail = fn(s, st) or ""
+                    run.status, run.detail = "OK", str(detail)[:2000]
+                except Exception as e:  # noqa: BLE001
+                    s.rollback()
+                    run.status, run.detail = "ERROR", traceback.format_exc()[-2000:]
+                    notify(f"Błąd zadania {name}", f"{type(e).__name__}: {e}", "high")
+                    if halt_on_error:
+                        rstate.halt_trading(s, "system:scheduler", f"Błąd monitoringu: {type(e).__name__}")
+                run.finished_at = utcnow()
+                s.add(run)
+                s.commit()
+        wrapper.__name__ = wrapper.__qualname__ = name
+        return wrapper
+    return deco
+
+
+def _ctx(s, st):
+    mode = rstate.current_mode(s)
+    q = make_quotes(st)
+    b = make_broker(st, s, mode if mode.is_live else TradingMode.PAPER, q)
+    return mode, q, b
+
+
+@job("heartbeat")
+def heartbeat(s, st):
+    set_state(s, "heartbeat", {"at": utcnow().isoformat(), "holder": HOLDER})
+    s.commit()
+
+
+@job("monitor", halt_on_error=True)
+def monitor(s, st):
+    """Monitorowanie pozycji (etap 12): zlecenia oczekujące, stan rachunku, limity, świeżość danych."""
+    mode, q, b = _ctx(s, st)
+    if hasattr(b, "process_resting"):
+        for cid in b.process_resting():
+            audit(s, "system:paper", "PAPER_FILL", {"client_order_id": cid})
+    OMS(s, st, b, q).sync_open_orders()
+    snap = build_snapshot(s, b)
+    fx = get_state(s, f"fx_{snap.currency}PLN").get("rate")
+    bench = {}
+    for bm in load_benchmarks(st.universe_file):
+        bq = q.get_quote(bm["symbol"])
+        if bq:
+            bench[bm["symbol"]] = float(bq.price)
+    s.add(EquitySnapshot(is_live=b.is_live, equity=snap.equity, cash=snap.cash, invested=snap.invested,
+                         currency=snap.currency, fx_to_pln=Decimal(str(fx)) if fx else None, benchmark=bench))
+    limits, _, _ = active_limits(s, st)
+    checks = RiskEngine(limits, load_universe(st.universe_file)).portfolio_state_checks(snap, utcnow())
+    bad = [c for c in checks if not c.ok]
+    if bad:
+        reason = "; ".join(c.detail for c in bad)
+        if not rstate.halt_state(s).get("active"):
+            notify("Przekroczenie limitu — handel wstrzymany", reason, "high")
+        rstate.halt_trading(s, "system:monitor", reason)
+    if market_open_now():
+        stale = [sym for sym in snap.positions if (qq := q.get_quote(sym)) is None
+                 or (utcnow() - qq.ts).total_seconds() > st.max_quote_age_seconds]
+        if stale:
+            rstate.halt_trading(s, "system:monitor", f"Nieaktualne dane rynkowe: {', '.join(stale)}")
+            notify("Nieaktualne dane — handel wstrzymany", ", ".join(stale), "high")
+    s.commit()
+    return f"equity={snap.equity} positions={len(snap.positions)} violations={len(bad)}"
+
+
+@job("premarket_briefing")
+def premarket(s, st):
+    """Przed otwarciem: raport makro + screening (bez składania zleceń)."""
+    mode, q, b = _ctx(s, st)
+    p = DecisionPipeline(s, st, b, q, history_provider(st))
+    macro = p.macro_report(dt.date.today())
+    notify("Raport przed sesją", f"Reżim: {macro.regime}, ocena {macro.stance:+.2f}. {macro.summary[:300]}")
+    return macro.regime
+
+
+@job("decision_cycle")
+def decision_cycle(s, st):
+    """Po otwarciu (świeże notowania): pełny proces decyzyjny dla kandydatów."""
+    mode, q, b = _ctx(s, st)
+    try:
+        rstate.assert_can_trade(s, st)
+    except rstate.TradingBlocked as e:
+        if mode != TradingMode.RESEARCH:
+            return f"pominięto: {e}"
+    props = DecisionPipeline(s, st, b, q, history_provider(st)).run_cycle()
+    return ", ".join(f"{p.symbol}:{p.action}:{p.status}" for p in props)
+
+
+@job("daily_report")
+def daily_report(s, st):
+    rep = run_review(s, st, 1)
+    mode, q, b = _ctx(s, st)
+    snap = build_snapshot(s, b)
+    pnl = float(snap.equity / snap.equity_start_of_day - 1)
+    notify("Raport po sesji", f"Wartość {snap.equity:.2f} {snap.currency} ({pnl:+.2%} dziś). Audyt: {rep.status}. "
+           f"{len(rep.findings)} ustaleń.", "high" if rep.status == "critical" else "default")
+
+
+@job("weekly_report")
+def weekly_report(s, st):
+    rep = run_review(s, st, 7)
+    notify("Podsumowanie tygodnia", rep.summary[:900])
+
+
+@job("monthly_report")
+def monthly_report(s, st):
+    rep = run_review(s, st, 31)
+    notify("Podsumowanie miesiąca", rep.summary[:900])
+
+
+def recover_on_start() -> None:
+    """Bezpieczne odzyskiwanie po awarii/restarcie."""
+    st = get_settings()
+    with session() as s:
+        audit(s, "system:scheduler", "SCHEDULER_START", {"holder": HOLDER})
+        try:
+            mode, q, b = _ctx(s, st)
+            OMS(s, st, b, q).sync_open_orders()
+            unknown = s.query(Order).filter(Order.status.in_(["UNKNOWN", "SUBMITTING"])).count()
+            if unknown:
+                rstate.halt_trading(s, "system:recovery", f"{unknown} zleceń o niepewnym statusie po restarcie")
+                notify("Restart: niepewne zlecenia", f"{unknown} zleceń wymaga weryfikacji. Handel wstrzymany.", "high")
+        except Exception as e:  # noqa: BLE001
+            rstate.halt_trading(s, "system:recovery", f"Rekonsyliacja po restarcie nieudana: {type(e).__name__}")
+            notify("Restart: rekonsyliacja nieudana", str(e)[:300], "high")
+        s.commit()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    init_engine()
+    recover_on_start()
+    sch = BlockingScheduler(timezone=NY, job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 300})
+    sch.add_job(heartbeat, CronTrigger(minute="*"))
+    sch.add_job(monitor, CronTrigger(day_of_week="mon-fri", hour="9-16", minute="*/5"))
+    sch.add_job(monitor, CronTrigger(minute="17"))  # poza sesją: co godzinę
+    sch.add_job(premarket, CronTrigger(day_of_week="mon-fri", hour=8, minute=35))
+    sch.add_job(decision_cycle, CronTrigger(day_of_week="mon-fri", hour=9, minute=50))
+    sch.add_job(daily_report, CronTrigger(day_of_week="mon-fri", hour=16, minute=20))
+    sch.add_job(weekly_report, CronTrigger(day_of_week="fri", hour=17, minute=5))
+    sch.add_job(monthly_report, CronTrigger(day=1, hour=7, minute=10))
+    sch.start()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,91 @@
+"""Auditor: kontrole deterministyczne + opcjonalna ocena jakościowa LLM."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..agents.llm import LLM, LLMUnavailable, month_spend
+from ..agents.schemas import AuditReport, Finding
+from ..config import Settings
+from ..db import AuditEvent, EquitySnapshot, Order, Proposal, utcnow
+from ..risk.service import active_limits
+from .log import audit, verify_chain
+
+
+def deterministic_findings(s: Session, settings: Settings, since: dt.datetime) -> tuple[list[Finding], dict]:
+    f: list[Finding] = []
+    ok, bad = verify_chain(s)
+    if not ok:
+        f.append(Finding(severity="critical", title="Naruszona integralność dziennika audytowego",
+                         detail=f"Łańcuch skrótów przerwany przy wpisie #{bad}."))
+    limits, _, _ = active_limits(s, settings)
+    orders = s.execute(select(Order).where(Order.created_at >= since)).scalars().all()
+    unknown = [o for o in orders if o.status == "UNKNOWN"]
+    if unknown:
+        f.append(Finding(severity="critical", title="Zlecenia o nieznanym statusie",
+                         detail=", ".join(o.client_order_id for o in unknown)))
+    for o in orders:
+        if o.side == "BUY" and o.parent_client_order_id is None and o.limit_price is not None:
+            val = float(o.quantity * o.limit_price)
+            if val > limits.orders.max_order_value * 1.0001:
+                f.append(Finding(severity="critical", title="Zlecenie ponad limit wartości",
+                                 detail=f"{o.symbol} {val:.2f} > {limits.orders.max_order_value}"))
+    rejected = [o for o in orders if o.status == "REJECTED"]
+    if len(rejected) >= 3:
+        f.append(Finding(severity="warning", title="Wiele odrzuconych zleceń", detail=f"{len(rejected)} w okresie"))
+    comm = sum(float(o.commission) for o in orders)
+    fx = sum(float(o.fx_cost) for o in orders)
+    traded = sum(float(o.filled_qty * (o.avg_fill_price or 0)) for o in orders)
+    if traded and (comm + fx) / traded > limits.costs.max_total_cost_pct:
+        f.append(Finding(severity="warning", title="Wysokie koszty transakcyjne",
+                         detail=f"{(comm + fx) / traded:.3%} obrotu"))
+    halts = s.execute(select(func.count(AuditEvent.id)).where(AuditEvent.ts >= since,
+                                                              AuditEvent.action == "TRADING_HALTED")).scalar() or 0
+    if halts:
+        f.append(Finding(severity="warning", title="Automatyczne wstrzymania handlu", detail=f"{halts} w okresie"))
+    inj = s.execute(select(func.count(AuditEvent.id)).where(AuditEvent.ts >= since,
+                                                            AuditEvent.action == "PROMPT_INJECTION_SUSPECTED")).scalar() or 0
+    if inj:
+        f.append(Finding(severity="info", title="Wykryte próby manipulacji treściami", detail=f"{inj} źródeł oznaczonych"))
+    spend = month_spend(s)
+    if spend > 0.8 * settings.llm_monthly_budget_usd:
+        f.append(Finding(severity="warning", title="Budżet LLM bliski wyczerpania",
+                         detail=f"{spend:.2f} / {settings.llm_monthly_budget_usd:.2f} USD"))
+    props = s.execute(select(Proposal).where(Proposal.created_at >= since)).scalars().all()
+    eq = s.execute(select(EquitySnapshot).where(EquitySnapshot.ts >= since).order_by(EquitySnapshot.ts)).scalars().all()
+    stats = {
+        "orders": len(orders), "rejected": len(rejected), "commission": round(comm, 2), "fx_cost": round(fx, 2),
+        "proposals": len(props), "executed": sum(p.status == "EXECUTED" for p in props),
+        "no_action": sum(p.status == "NO_ACTION" for p in props),
+        "blocked_by_risk": sum(p.status == "BLOCKED_BY_RISK" for p in props),
+        "return": (float(eq[-1].equity) / float(eq[0].equity) - 1) if len(eq) > 1 else None,
+        "llm_month_usd": round(spend, 2), "audit_chain_ok": ok,
+    }
+    return f, stats
+
+
+def run_review(s: Session, settings: Settings, period_days: int, actor: str = "agent:auditor") -> AuditReport:
+    since = utcnow() - dt.timedelta(days=period_days)
+    findings, stats = deterministic_findings(s, settings, since)
+    status = "critical" if any(x.severity == "critical" for x in findings) else (
+        "warning" if any(x.severity == "warning" for x in findings) else "ok")
+    report = AuditReport(status=status, findings=findings, recommendations=[],
+                         summary=f"Kontrola deterministyczna za {period_days} dni: {stats}")
+    try:
+        props = s.execute(select(Proposal).where(Proposal.created_at >= since).limit(30)).scalars().all()
+        llm_rep = LLM(settings, s).run("auditor", AuditReport, {
+            "period_days": period_days, "deterministic_findings": [x.model_dump() for x in findings], "stats": stats,
+            "decisions": [{"symbol": p.symbol, "action": p.action, "status": p.status, "confidence": p.confidence,
+                           "rationale": p.rationale[:600]} for p in props]}, effort="medium")
+        # Ustalenia deterministyczne są nadrzędne — LLM może je tylko uzupełnić.
+        report = AuditReport(status=max(status, llm_rep.status, key=["ok", "warning", "critical"].index),
+                             findings=findings + llm_rep.findings, recommendations=llm_rep.recommendations,
+                             summary=llm_rep.summary)
+    except LLMUnavailable:
+        pass
+    audit(s, actor, "AUDIT_REVIEW", {"period_days": period_days, **report.model_dump()})
+    s.commit()
+    return report

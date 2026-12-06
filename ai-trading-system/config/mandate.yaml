@@ -1,0 +1,16 @@
+# MANDAT INWESTYCYJNY dla trybu LIVE_AUTO.
+# Tryb LIVE_AUTO jest dostępny tylko, gdy:
+#   1) ATS_ENV=prod i ATS_LIVE_TRADING_ENABLED=true (konfiguracja serwera),
+#   2) właściciel zatwierdził DOKŁADNIE tę wersję mandatu w panelu (2FA) —
+#      system zapisuje skrót SHA-256 pliku; każda zmiana pliku unieważnia zgodę,
+#   3) mandat nie wygasł.
+version: 1
+approved: false            # informacyjnie; wiążący jest zapisany skrót zatwierdzenia
+valid_until: 2027-06-30
+max_capital: 5000          # w walucie rachunku; dodatkowo obowiązują limity z risk_limits.yaml
+universe: config/universe.yaml
+allowed_actions: [BUY, SELL]
+min_confidence: 0.65       # minimalna pewność decyzji CIO
+min_bull_bear_margin: 0.15 # przewaga argumentów bull nad bear (ocena Risk Managera)
+max_new_positions_per_week: 3
+strategies_allowed: [trend_following, momentum, blend]
