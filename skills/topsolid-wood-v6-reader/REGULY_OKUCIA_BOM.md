@@ -127,4 +127,6 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - 202B (rysunek bez tabeli okuć): okucia w całości z podzespołów.
 - Kilka typów zawiasów w jednym meblu liczone osobno (202B: nakładane 25, bliźniacze 14, wpuszczane 7 = 46 prowadników).
 - Uchwyt „Viefe Como” z tabeli rysunku rozpoznawany (poz. 76).
+- Mufy M8 / wkręty M6: formuła arkusza itodi (=F77*2+F90*2+SUM(F80:F84)*3+SUM(F85:F86)) po dopisaniu uchwytów Como
+  łapała poz. 76–77 (uchwyty) jako nóżki. Teraz: 2×(poz.73, 86) + 3×(poz.78–79) + poz.81–82; NS-45 bez muf.
 

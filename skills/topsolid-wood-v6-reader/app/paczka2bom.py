@@ -472,9 +472,11 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
     h_screws = 2 * small_handles + 2 * q[42]
     if h_screws:
         add(35, h_screws, "2 × (uchwyty + poz. 42)")
-    legs = 2 * (q[73] + q[86]) + 3 * sum(q[lp] for lp in range(76, 80)) + q[81] + q[82]
+    # arkusz itodi: =F77*2+F90*2+SUM(F80:F84)*3+SUM(F85:F86) — po dopisaniu uchwytów Como (poz. 76–77) zakres
+    # F80:F84 przesunął się na uchwyty; liczymy katarzynki 3B04/3291 (poz. 78–79) ×3, NS-45 (poz. 80) bez muf
+    legs = 2 * (q[73] + q[86]) + 3 * (q[78] + q[79]) + q[81] + q[82]
     if legs:
-        add(46, legs, "formuła: nóżki (2×poz.73,86 + 3×poz.76–79 + poz.81–82)")
+        add(46, legs, "formuła: nóżki (2×poz.73,86 + 3×poz.78–79 + poz.81–82)")
         add(47, legs, "formuła: tyle co mufy M8")
     legs_screws = 4 * (q[74] + q[75]) + 3 * sum(q[lp] for lp in range(83, 86))
     if legs_screws:
