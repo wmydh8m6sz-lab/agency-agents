@@ -385,7 +385,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
         elif "MOCOWANIE DRĄŻKA" in u or "MOCOWANIE DRAZKA" in u:
             uwagi.append(f"„{name}” ({n}) — wsporniki są w komplecie drążka (poz. 49), pominięto")
         elif u in ("RF",):
-            uwagi.append("„rf” (4) — element ABS skrzynki szuflady, nie jest okuciem do paczki, pominięto")
+            uwagi.append(f"„rf” ({n}) — element ABS skrzynki szuflady, nie jest okuciem do paczki, pominięto")
         elif u.startswith("UCHWYT") or "HEXA" in u or "HEXI" in u or "NYXA" in u or "BAGIO" in u:
             lp = match_handle(name + " " + notes_l, catalogue)
             if lp:
