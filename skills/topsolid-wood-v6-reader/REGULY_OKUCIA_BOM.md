@@ -136,6 +136,8 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
   (267: Egger Carat beżowy U115 St9).
 - Zawieszka boku Häfele 290.54.900 (prawa) / 290.54.901 (lewa) z tabeli rysunku („290.54.90x+290.54.909”) — komplet na
   zawieszkę: zawieszka + płytka montażowa 290.54.909 + 3 kołki rozporowe 8×60 + 3 wkręty 5×60 (018.20.189)
+  + 2 wkręty 4×40 do przykręcenia zawieszki do boku. Zawieszki i wkręty 4×40 0 g (jadą wkręcone w meblu).
   (KondorApp: „Camar: 3 kołki + 3 wkręty na zawieszkę”). Różna liczba lewych i prawych → uwaga.
 - Prowadnice Tandem z TIP-ON → reling synchronizacji 3/4, 1 na szufladę, długość = światło szuflady − 39 mm.
   Światło = parametr SW komponentu TANDEM#V=1 (267: SW=0,928 → 889 mm; 256: 495 → 456 mm).
+- Kołki 8×35: zostaje większa z liczb model / formuła („niech będzie więcej niż mniej”, Rafał 07.12.2026).

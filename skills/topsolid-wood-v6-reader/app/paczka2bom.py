@@ -370,6 +370,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
             add(13, n, "1 płytka na zawieszkę")
             add(92, 3 * n, "3 na zawieszkę")
             add(93, 3 * n, "3 na zawieszkę")
+            add(94, 2 * n, "2 na zawieszkę (przykręcenie do boku; jedzie wkręcone, 0 g)")
         elif "DOWEL" in u or "KOŁEK" in u or "KOLEK" in u:
             add(18, n, "model")
         elif re.search(r"TIP.?ON", u):
