@@ -278,8 +278,10 @@ ZASL_KOL = [("biała", r"W ?1000|W ?1100|8685|MPX CPL Weiss|MEL Weiss|RAL[ -]?90
 R_ = r"RAL[ -]?"
 RAFIX = {"biały": ("RAFIX 20 ZŁĄCZKA BIAŁA 7/16", "263.10.703", 5.25), "niklowany": ("RAFIX 20 ZŁĄCZKA NIKIEL 7/16", "263.11.703", 12.57),
          "czarny": ("RAFIX 20/16, CZARNY", "", 5.25), "szary metaliczny": ("RAFIX 20/16, SZARY METALICZNY", "", 5.25),
-         "brązowy": ("RAFIX 20/16, BRĄZOWY", "", 5.25), "kremowy": ("RAFIX 20/16, KREMOWY", "", 5.25)}
+         "brązowy": ("RAFIX 20/16, BRĄZOWY", "", 5.25), "kremowy": ("RAFIX 20/16, KREMOWY", "", 5.25),
+         "beżowy": ("RAFIX 20/16, BEŻOWY", "", 5.25)}
 RAFIX_REG = [("niklowany", r"^\s*(Fornir|D[ąa]b|Buk|Klon|Orzech|Jesion|Mahoń)"),
+             ("beżowy", r"U ?115|be[żz]ow"),                           # 267: Egger Carat beżowy U115
              ("brązowy", r"H ?3734|" + R_ + r"80\d\d"),
              ("kremowy", r"D[ąa]b bia|H ?3165|H ?3395|U ?211|U ?156|" + R_ + r"(9001|1021|1006)"),
              ("szary metaliczny", r"U ?732|U ?502|U ?604|" + R_ + r"(7032|7035|7047|5024)"),
@@ -327,7 +329,7 @@ def drill_diameters(top_raw: bytes) -> Counter:
     return c
 
 
-def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
+def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, swiatla=None):
     cat = {c["lp"]: c for c in catalogue}
     q = Counter()          # lp -> ilość
     src, extra, uwagi = {}, {}, []
@@ -361,6 +363,13 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
             if rdef:
                 uwagi.append(f"Rafix: dekor korpusu „{korpus}” nie ma reguły koloru — przyjęto NIKLOWANY, sprawdź")
             add(8, n, "model (trzpień do Rafix)")
+        elif m := re.search(r"290\.54\.90([01])", u):
+            # zawieszka boku Häfele/Camar (290.54.900 prawa / .901 lewa) — komplet: zawieszka + płytka 290.54.909
+            # + 3 kołki rozporowe 8×60 + 3 wkręty 5×60 (lista_okuc.py: 3 kołki + 3 wkręty na zawieszkę)
+            add(11 if m.group(1) == "0" else 12, n, "model")
+            add(13, n, "1 płytka na zawieszkę")
+            add(92, 3 * n, "3 na zawieszkę")
+            add(93, 3 * n, "3 na zawieszkę")
         elif "DOWEL" in u or "KOŁEK" in u or "KOLEK" in u:
             add(18, n, "model")
         elif re.search(r"TIP.?ON", u):
@@ -395,6 +404,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
         else:
             uwagi.append(f"Nierozpoznane okucie z rysunku: „{name}” = {n}")
 
+    if q[11] != q[12]:
+        uwagi.append(f"Zawieszki boków: prawych (290.54.900) {q[11]}, lewych (290.54.901) {q[12]} — zwykle po równo, sprawdź w modelu")
     # zawiasy i prowadniki
     if plates and not hinge_by:
         hinge_by["nakładane"] = plates
@@ -439,6 +450,14 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
         add(36, n_eu, "prowadnice → wkręt 3,5×16 (decyzja Rafała 04.12.2026, bez eurowkrętów); ilość wg długości")
         screw_for.append("prowadnice")
         add(89, 2 * pairs, "formuła: 2 (lewe + prawe) × szuflada")
+        if q[21]:   # TIP-ON: reling synchronizacji 3/4 na szufladę, długość = światło szuflady − 39 mm
+            dl = sorted((round(sw) - 39 for sw, k in (swiatla or Counter()).items() for _ in range(k)), reverse=True)
+            if len(dl) != q[21]:
+                uwagi.append(f"Reling synchronizacji: szuflad TIP-ON {q[21]}, odczytanych świateł {len(dl)}"
+                             f" ({', '.join(map(str, dl)) or 'brak'}) — sprawdź długości")
+                dl = (dl + [dl[-1] if dl else 0] * q[21])[:q[21]]
+            add(23, q[21], "1 na szufladę TIP-ON; długość = światło − 39 mm",
+                ", ".join(f"L={d}" + (f" ×{dl.count(d)}" if len(set(dl)) > 1 else "") for d in sorted(set(dl), reverse=True)))
         add(90, 2 * pairs, "formuła: 2 × szuflada (śruby do regulatorów montowanych we froncie)")
     # stabilizator pleców: plecy HDF 3 mm, co 30 cm po obwodzie
     hdf = [e for e in panels if e.designation.upper() == "B" and e.thickness <= 4]
@@ -709,8 +728,12 @@ def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
     stem = f"TK{tk}_{project}"
     bom = build_bom(panels, project, tk, notes)
     catalogue = json.loads((CFG / "katalog_okuc.json").read_text(encoding="utf-8"))
+    swiatla = Counter()    # światło szuflady (SW) z komponentu TANDEM#V=1: każde wstawienie zapisane 2×
+    for v, k in Counter(t for _, t in top_str if t.startswith("$Variant=")).items():
+        if m := re.search(r"[;]SW=([\d.]+)", v):
+            swiatla[float(m.group(1)) * 1000] += max(1, k // 2)
     hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes,
-                                            drill_diameters(top_raw))
+                                            drill_diameters(top_raw), swiatla)
     uwagi.extend(sa_info)
     lacq = build_lacquer(bom, notes)
     uwagi.insert(0, f"TK{tk} podpowiedziane z daty utworzenia projektu {cdate} — zmień parametrem --tk" if not tk_arg else f"TK{tk} podane ręcznie")

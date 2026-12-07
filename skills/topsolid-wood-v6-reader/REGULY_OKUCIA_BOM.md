@@ -130,3 +130,12 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - Mufy M8 / wkręty M6: formuła arkusza itodi (=F77*2+F90*2+SUM(F80:F84)*3+SUM(F85:F86)) po dopisaniu uchwytów Como
   łapała poz. 76–77 (uchwyty) jako nóżki. Teraz: 2×(poz.73, 86) + 3×(poz.78–79) + poz.81–82; NS-45 bez muf.
 
+
+## Rafix beżowy, zawieszki boków, reling synchronizacji (267, 07.12.2026)
+- Kolor obudowy Rafix wg korpusu — reguły z KondorApp (lista_okuc.py, RAFIX_REG) + nowy kolor **beżowy**: U115 / „beżowy”
+  (267: Egger Carat beżowy U115 St9).
+- Zawieszka boku Häfele 290.54.900 (prawa) / 290.54.901 (lewa) z tabeli rysunku („290.54.90x+290.54.909”) — komplet na
+  zawieszkę: zawieszka + płytka montażowa 290.54.909 + 3 kołki rozporowe 8×60 + 3 wkręty 5×60 (018.20.189)
+  (KondorApp: „Camar: 3 kołki + 3 wkręty na zawieszkę”). Różna liczba lewych i prawych → uwaga.
+- Prowadnice Tandem z TIP-ON → reling synchronizacji 3/4, 1 na szufladę, długość = światło szuflady − 39 mm.
+  Światło = parametr SW komponentu TANDEM#V=1 (267: SW=0,928 → 889 mm; 256: 495 → 456 mm).

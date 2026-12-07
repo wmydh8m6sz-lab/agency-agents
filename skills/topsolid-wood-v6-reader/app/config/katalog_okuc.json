@@ -170,10 +170,10 @@
  {
   "lp": 23,
   "wiersz": 27,
-  "nazwa": "SYNCHRONIZACJA TANDEM",
+  "nazwa": "RELING SYNCHRONIZACJI TANDEM 3/4",
   "kod": "",
   "producent": "BLUM",
-  "waga_g": null
+  "waga_g": 0.0
  },
  {
   "lp": 24,
@@ -377,6 +377,22 @@
   "kod": "",
   "producent": "",
   "waga_g": 4.5
+ },
+ {
+  "lp": 92,
+  "wiersz": null,
+  "nazwa": "KOŁEK ROZPOROWY do ściany 8x60 mm (zawieszki)",
+  "kod": "8x60",
+  "producent": "",
+  "waga_g": 2.0
+ },
+ {
+  "lp": 93,
+  "wiersz": null,
+  "nazwa": "WKRĘT do kołka rozporowego 5x60 (zawieszki)",
+  "kod": "018.20.189",
+  "producent": "HÄFELE",
+  "waga_g": 5.0
  },
  {
   "lp": 46,

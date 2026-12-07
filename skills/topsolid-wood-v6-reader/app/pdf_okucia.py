@@ -23,7 +23,8 @@ from reportlab.platypus import (BaseDocTemplate, Frame, Image, KeepTogether, Pag
 # zdjęcie dla pozycji bez kodu lub z innym kodem niż plik (lp -> kandydaci nazw plików bez rozszerzenia)
 ZDJ_LP = {2: ["262.27.680"], 3: ["262.24.359"], 4: ["262.28.786"], 9: ["956A1004", "956A1004_bia_y"],
           10: ["956A1201", "956A1201_bia_y"], 18: ["Holzd_bel_08x35"], 36: ["017.35.637"], 87: ["INSTRUKCJA"],
-          41: ["WZ-SCTYLPR-_WK"], 91: ["Anschlagpuffer_selbstklebend_aus_Silikon"]}
+          41: ["WZ-SCTYLPR-_WK"], 91: ["Anschlagpuffer_selbstklebend_aus_Silikon"],
+          23: ["Synchro_Halbrundwelle_f_r_TANDEM"], 92: ["8x60mm_Multifunctional_Dowel"], 93: ["018.20.189"]}
 ZDJ_KOD = {"262.24.751": "262.24.751", "262.24.359": "262.24.359"}
 
 
