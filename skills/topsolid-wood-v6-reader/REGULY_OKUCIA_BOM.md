@@ -116,3 +116,15 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - Plecy z forniru (FORNIR_19_MDF): bez okleiny PCV.
 - Materiał z modelu w postaci kodu (HDF_03_BIAŁY) przepisywany bez zmian.
 - 202 vs CSV Łukasza: 77/80 formatek, różnice tylko cokoły (u nas dookoła — celowo); 3 plecy z komponentu bez wymiaru w uwagach.
+
+## Okucia z podzespołów (266, 07.12.2026)
+- Podzespoły `TYPE_SA` w tabeli części (np. „Podstawa” z `_szablony/podstawa u.top`, ramy blend, „ZŁOŻENIE mcn=…”,
+  „nastawka”) TopSolid liczy jako 1 sztukę — ani tabela części, ani tabela okuć na rysunku NIE zawiera ich okuć.
+  Aplikacja otwiera plik podzespołu z paczki, bierze jego tabelę części (rekurencyjnie) i dolicza okucia × liczba wystąpień.
+  Formatki podzespołu są już w modelu głównym. Okucia biblioteczne zapisane jako złożenie (`$STD=…RAFIX…`, kołki) są liczone
+  jako okucia, nie rozwijane. Każdy podzespół dostaje wpis w uwagach; brak pliku w paczce → uwaga „NIE policzono”.
+- 266: korpus 16 + 4 minifixy z podstawy = 20 (zgodnie z Rafałem), szuflady 32.
+- 202B (rysunek bez tabeli okuć): okucia w całości z podzespołów.
+- Kilka typów zawiasów w jednym meblu liczone osobno (202B: nakładane 25, bliźniacze 14, wpuszczane 7 = 46 prowadników).
+- Uchwyt „Viefe Como” z tabeli rysunku rozpoznawany (poz. 76).
+

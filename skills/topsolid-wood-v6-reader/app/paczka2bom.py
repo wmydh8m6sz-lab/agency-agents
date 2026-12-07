@@ -86,7 +86,7 @@ def open_packages(path: Path, workdir: Path):
             if not tops:
                 continue
             top = tops[0]
-        out.append((top, dft))
+        out.append((top, dft, pkg))
     if not out:
         raise FileNotFoundError("w paczce nie ma modelu .top")
     return out
@@ -344,7 +344,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
         if l:
             extra[lp] = l
 
-    hinge_type, hinges, plates = None, 0, 0
+    hinge_by, plates = Counter(), 0          # typ zawiasu -> ilość (w jednym meblu bywają różne)
     for name, n in hw:
         u = name.upper()
         if "MIMOSROD FI15" in u or u.startswith("MIMOŚRÓD") and "PODW" not in u:
@@ -373,11 +373,11 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
         elif "173L8130" in u:
             add(25, n, "model")
         elif re.search(r"71T3750|70T3750|WPUSZCZ", u):
-            hinge_type, hinges = "wpuszczane", hinges + n
+            hinge_by["wpuszczane"] += n
         elif re.search(r"71T3550|71B3550|70T3550|NAKŁAD|NAKLAD", u):
-            hinge_type, hinges = "nakładane", hinges + n
+            hinge_by["nakładane"] += n
         elif re.search(r"71T3650|71B3650|BLIŹN|BLIZN", u):
-            hinge_type, hinges = "bliźniacze", hinges + n
+            hinge_by["bliźniacze"] += n
         elif "NS45" in u or "NS-45" in u:
             add(80, n, "model")
         elif m := re.search(r"DR[AĄ]ŻEK.*?(\d{3,4})", u):
@@ -386,7 +386,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
             uwagi.append(f"„{name}” ({n}) — wsporniki są w komplecie drążka (poz. 49), pominięto")
         elif u in ("RF",):
             uwagi.append(f"„rf” ({n}) — element ABS skrzynki szuflady, nie jest okuciem do paczki, pominięto")
-        elif u.startswith("UCHWYT") or "HEXA" in u or "HEXI" in u or "NYXA" in u or "BAGIO" in u:
+        elif u.startswith("UCHWYT") or re.search(r"HEXA|HEXI|NYXA|BAGIO|VIEFE|COMO", u):
             lp = match_handle(name + " " + notes_l, catalogue)
             if lp:
                 add(lp, n, "model")
@@ -396,10 +396,10 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
             uwagi.append(f"Nierozpoznane okucie z rysunku: „{name}” = {n}")
 
     # zawiasy i prowadniki
-    if plates and not hinges:
-        hinges, hinge_type = plates, "nakładane"
+    if plates and not hinge_by:
+        hinge_by["nakładane"] = plates
         uwagi.append("Typ zawiasu nie występuje w tabeli rysunku — przyjęto NAKŁADANE (do sprawdzenia)")
-    if hinges:
+    for hinge_type, hinges in hinge_by.items():
         lp = {("nakładane", False): 26, ("bliźniacze", False): 27, ("wpuszczane", False): 28,
               ("nakładane", True): 29, ("bliźniacze", True): 30, ("wpuszczane", True): 31}[(hinge_type, tipon)]
         add(lp, hinges, "model" + (" (TIP-ON → bez sprężyny)" if tipon else ""))
@@ -446,7 +446,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None):
         n_st = sum(math.ceil(2 * sum(sorted(e.box)[1:]) / 300) for e in hdf)
         add(41, n_st, f"plecy HDF 3 mm ({len(hdf)} szt.): co 30 cm po obwodzie")
     # odbojniki: fronty nakładane (drzwi FR, fronty szuflad DF): co 60 cm dłuższego boku, min. 2 na front
-    nakl = {"nakładane": True, "bliźniacze": True, "wpuszczane": False}.get(hinge_type)
+    nakl = (hinge_by["nakładane"] + hinge_by["bliźniacze"] > 0) if hinge_by else None
     if nakl is None:
         if re.search(r"wpuszcz", notes_l):
             nakl = False
@@ -640,13 +640,55 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
         print(f"PDF okuć pominięty (brak biblioteki: {ex.name}) — pip install reportlab pillow")
 
 
-def run_one(top: Path, dft, tk_arg, out: Path):
+_HW_PATH = re.compile(r"(?i)[\\/](libraries|OKUCIA|PROWADNICE)[\\/]|^\$STD=")
+
+
+def subassembly_hw(parts, pkg: Path, mult: int = 1, depth: int = 0, seen=()):
+    """Okucia z podzespołów TYPE_SA (np. „Podstawa” z szablonu) — TopSolid liczy je w tabeli części i na rysunku
+    jako 1 sztukę i NIE rozwija ich okuć. Plik podzespołu jest w paczce: czytamy jego tabelę części i mnożymy
+    przez liczbę wystąpień. Formatki podzespołu są już w modelu głównym (D_ELT), więc tu tylko okucia."""
+    hw, info = [], []
+    for r in parts:
+        if r.get("OBJECT_TYPE") != "TYPE_SA" or depth > 4 or _HW_PATH.search(str(r.get("TEMPLATE_PATH", ""))):
+            continue          # okucie biblioteczne zapisane jako złożenie (Rafix, kołek) — liczone niżej, nie rozwijamy
+        n = int(r.get("NB_OCCURRENCES") or 1) * mult
+        name = str(r.get("TEMPLATE_PATH", "")).replace("\\", "/").rsplit("/", 1)[-1]
+        des = r.get("DESIGNATION") or name
+        f = next((x for x in sorted(pkg.rglob("*.top")) if x.name.lower() == name.lower()), None) if name else None
+        if not f or f in seen:
+            info.append(f"Podzespół „{des}” ({n} szt.) — brak pliku {name or '?'} w paczce, jego okuć NIE policzono, sprawdź")
+            continue
+        sub = ts.parts_table(ts.decompress(_long(f).read_bytes()))
+        got = []
+        for s in sub:
+            k = int(s.get("NB_OCCURRENCES") or 0) * n
+            if s.get("OBJECT_TYPE") == "TYPE_SA" and not _HW_PATH.search(str(s.get("TEMPLATE_PATH", ""))):
+                continue
+            if k and (s.get("OBJECT_TYPE") == "TYPE_STD" or _HW_PATH.search(str(s.get("TEMPLATE_PATH", "")))):
+                hw.append((s["DESIGNATION"], k))
+                got.append(f"{s['DESIGNATION']} {k}")
+        h2, i2 = subassembly_hw(sub, pkg, n, depth + 1, (*seen, f))
+        hw += h2
+        info += i2
+        if got:
+            agg = Counter()
+            for d, k in ((s["DESIGNATION"], int(s.get("NB_OCCURRENCES") or 0) * n) for s in sub
+                         if (s.get("OBJECT_TYPE") == "TYPE_STD" or _HW_PATH.search(str(s.get("TEMPLATE_PATH", ""))))):
+                agg[d] += k
+            got = [f"{d} {k}" for d, k in agg.items() if k]
+            info.append(f"Podzespół „{des}” ({n} szt., {name}) — dodano okucia spoza tabeli rysunku: " + ", ".join(got))
+    return hw, info
+
+
+def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
     project = (dft or top).stem
     top_raw = ts.decompress(_long(top).read_bytes())
     top_str = ts.strings(top_raw)
     dft_raw = ts.decompress(_long(dft).read_bytes()) if dft else b""
     des_map, hw, notes = ts.dft_tables(ts.dft_texts(dft_raw)) if dft else ({}, [], [])
     parts = ts.parts_table(top_raw)
+    sa_hw, sa_info = subassembly_hw(parts, pkg or top.parent)
+    hw = list(hw) + sa_hw
     codes = sorted({t for _, t in top_str if t.startswith("$Variant=")})
     ts_elems = ts.elements(top_raw, top_str)
     panels = ts.panel_elements(ts_elems, des_map, [h for h, _ in hw])
@@ -667,6 +709,7 @@ def run_one(top: Path, dft, tk_arg, out: Path):
     catalogue = json.loads((CFG / "katalog_okuc.json").read_text(encoding="utf-8"))
     hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes,
                                             drill_diameters(top_raw))
+    uwagi.extend(sa_info)
     lacq = build_lacquer(bom, notes)
     uwagi.insert(0, f"TK{tk} podpowiedziane z daty utworzenia projektu {cdate} — zmień parametrem --tk" if not tk_arg else f"TK{tk} podane ręcznie")
     assumed = sorted(f"{e.designation}_{e.eid}_A" for e in panels if "#oznaczenie_przypisane" in e.props)
@@ -703,9 +746,9 @@ def main() -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="p2b") as tmp:
         pkgs = open_packages(a.paczka, Path(tmp))
-        for top, dft in pkgs:
+        for top, dft, pkg in pkgs:
             out = a.out / (dft or top).stem if len(pkgs) > 1 else a.out
-            run_one(top, dft, a.tk, out)
+            run_one(top, dft, a.tk, out, pkg)
     return 0
 
 
