@@ -702,6 +702,38 @@ def subassembly_hw(parts, pkg: Path, mult: int = 1, depth: int = 0, seen=()):
     return hw, info
 
 
+def _hw_key(name: str) -> str:
+    u = re.sub(r"\s+", " ", name.upper()).strip()
+    if re.search(r"8\s*X\s*35", u) and re.search(r"KO[ŁL]EK|DOWEL", u):
+        return "KOŁEK 8x35"          # rysunek „DOWEL 8x35”, model „KOŁEK FI 8x35 MM”
+    return u
+
+
+def sa_not_in_dft(dft_hw, parts, sa_hw):
+    """Tabela okuć na rysunku bywa z rozwiniętymi podzespołami (265A, 268 — szafa z korpusów „ZŁOŻENIE …”),
+    a bywa tylko z poziomu głównego (266 — podstawa). Na każdą pozycję: rysunek − część główna modelu = to, co
+    rysunek już ma z podzespołów; dodajemy tylko brakującą resztę. Bez tabeli na rysunku (202B) — wszystko."""
+    if not dft_hw or not sa_hw:
+        return sa_hw, []
+    d, m, sa, nm = Counter(), Counter(), Counter(), {}
+    for n, k in dft_hw:
+        d[_hw_key(n)] += k
+    for r in parts:
+        if r.get("OBJECT_TYPE") == "TYPE_STD" or _HW_PATH.search(str(r.get("TEMPLATE_PATH", ""))):
+            m[_hw_key(str(r.get("DESIGNATION", "")))] += int(r.get("NB_OCCURRENCES") or 0)
+    for n, k in sa_hw:
+        sa[_hw_key(n)] += k
+        nm.setdefault(_hw_key(n), n)
+    out, skip = [], []
+    for k, n in sa.items():
+        add = max(0, n - max(0, d[k] - m[k]))
+        if add:
+            out.append((nm[k], add))
+        if add < n:
+            skip.append(f"{nm[k]} {n - add}")
+    return out, skip
+
+
 def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
     project = (dft or top).stem
     top_raw = ts.decompress(_long(top).read_bytes())
@@ -710,6 +742,10 @@ def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
     des_map, hw, notes = ts.dft_tables(ts.dft_texts(dft_raw)) if dft else ({}, [], [])
     parts = ts.parts_table(top_raw)
     sa_hw, sa_info = subassembly_hw(parts, pkg or top.parent)
+    sa_hw, sa_skip = sa_not_in_dft(hw, parts, sa_hw)
+    if sa_skip:
+        sa_info = [i for i in sa_info if not i.startswith("Podzespół") or "NIE policzono" in i]
+        sa_info.append("Okucia podzespołów są już w tabeli na rysunku — nie dodano drugi raz: " + ", ".join(sa_skip))
     hw = list(hw) + sa_hw
     codes = sorted({t for _, t in top_str if t.startswith("$Variant=")})
     ts_elems = ts.elements(top_raw, top_str)

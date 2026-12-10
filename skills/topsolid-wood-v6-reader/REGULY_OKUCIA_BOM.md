@@ -141,3 +141,9 @@ Każde takie przypisanie i każdy brak materiału trafia do „Uwag”.
 - Prowadnice Tandem z TIP-ON → reling synchronizacji 3/4, 1 na szufladę, długość = światło szuflady − 39 mm.
   Światło = parametr SW komponentu TANDEM#V=1 (267: SW=0,928 → 889 mm; 256: 495 → 456 mm).
 - Kołki 8×35: zostaje większa z liczb model / formuła („niech będzie więcej niż mniej”, Rafał 07.12.2026).
+
+## Podzespoły a tabela okuć na rysunku (265A, 268)
+Tabela okuć na rysunku bywa z rozwiniętymi podzespołami (szafa złożona z korpusów „ZŁOŻENIE …” — 265A, 268),
+a bywa tylko z poziomu głównego (266 — „Podstawa”). Na każdą pozycję: `rysunek − część główna modelu` = ilość
+z podzespołów, którą rysunek już ma; z podzespołu dodajemy tylko brakującą resztę. Gdy rysunek nie ma tabeli
+okuć (202B) — dodajemy wszystko z podzespołów. Nazwy „DOWEL 8x35” (rysunek) i „KOŁEK FI 8x35 MM” (model) = ta sama pozycja.
