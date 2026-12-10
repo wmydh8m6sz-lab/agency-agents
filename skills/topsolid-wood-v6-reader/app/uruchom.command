@@ -27,11 +27,11 @@ if [ ${#LISTA[@]} -eq 0 ]; then
   echo "Nie znalazłem paczek. Włóż zip (albo folder z toc.dat) obok uruchom.command albo do folderu paczki."
   read -p "Enter zamyka okno..."; exit 1
 fi
-for p in "${LISTA[@]}"; do
-  [ "$(basename "$p")" = "paczka2bom.zip" ] && continue
-  OUT="$(cd "$(dirname "$p")" && pwd)/wyniki"
-  echo; echo "=== $(basename "$p")"
-  if python3 "$HERE/paczka2bom.py" "$p" --out "$OUT"; then echo "Wyniki: $OUT"; open "$OUT"
-  else echo "!!! BŁĄD przy $(basename "$p") - zrób zrzut ekranu albo wyślij $OUT/BLAD.txt"; fi
-done
+P=()
+for p in "${LISTA[@]}"; do [ "$(basename "$p")" = "paczka2bom.zip" ] || P+=("$p"); done
+OUT="$(cd "$(dirname "${P[0]}")" && pwd)/wyniki"
+# wszystkie naraz - przy 2+ meblach powstaje też ZBIORCZE_OKUCIA.pdf/.xlsx
+if python3 "$HERE/paczka2bom.py" "${P[@]}"; then echo; echo "Wyniki: $OUT"
+else echo; echo "!!! BYŁ BŁĄD przy którejś paczce - zrób zrzut ekranu albo wyślij BLAD_*.txt z folderu wyniki"; fi
+[ -d "$OUT" ] && open "$OUT"
 echo; read -p "Gotowe. Enter zamyka okno..."

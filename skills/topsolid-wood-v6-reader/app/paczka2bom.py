@@ -758,24 +758,111 @@ def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
     write_outputs(out, stem, bom, hw_rows, weight, uwagi, lacq, notes)
     print(f"{stem}: {len(bom)} formatek, okucia {sum(1 for r in hw_rows if r['ilosc'])} pozycji, "
           f"waga paczki {weight} kg, lakier {lacq['m2']} m² / zamówić {lacq['zam']} kg -> {out}")
+    return stem, hw_rows, weight
+
+
+def write_zbiorcze(out: Path, wyniki: list, bledy: list):
+    """Suma okuć z wielu mebli: ZBIORCZE_OKUCIA.xlsx (suma + rozbicie na meble) i ZBIORCZE_OKUCIA.pdf."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    out.mkdir(parents=True, exist_ok=True)
+    stems = [s for s, _, _ in wyniki]
+    suma, per = {}, {}
+    for stem, rows, _ in wyniki:
+        for r in rows:
+            if not r["ilosc"]:
+                continue
+            k = (r.get("grupa") or "", r["lp"], r["nazwa"], r["kod"])
+            if k not in suma:
+                suma[k] = dict(r, ilosc=0, waga=0, zrodlo="")
+            suma[k]["ilosc"] += r["ilosc"]
+            suma[k]["waga"] += r["waga"] or 0
+            per.setdefault(k, Counter())[stem] += r["ilosc"]
+    srt = sorted(suma, key=lambda k: (k[0], k[1] if isinstance(k[1], (int, float)) else 9999, k[2]))
+    for k in srt:
+        suma[k]["waga"] = round(suma[k]["waga"], 1)
+        suma[k]["zrodlo"] = ", ".join(f"{s.partition('_')[2] or s}: {n:g}" for s, n in per[k].items())
+    main_rows = [suma[k] for k in srt if not k[0]]
+    szuf_rows = [suma[k] for k in srt if k[0] == "szuflady"]
+    waga = round(sum(w for _, _, w in wyniki), 2)
+    tks = sorted({s.partition("_")[0] for s in stems})
+    nazwa = f"ZBIORCZE — {len(wyniki)} mebli"
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Suma"
+    ws.append([f"Okucia zbiorcze — {len(wyniki)} mebli: " + ", ".join(stems)])
+    ws.append(["L.P.", "NAZWA", "KOD", "PRODUCENT", "ILOŚĆ", "WAGA [g]/szt", "WAGA [g]", "MEBLE (ilość)"])
+    for c in ws[2]:
+        c.font = Font(bold=True)
+    for grp, rows in (("", main_rows), ("OKUCIA DO SZUFLAD (skrzynki)", szuf_rows)):
+        if grp and rows:
+            ws.append([])
+            ws.append(["", grp])
+            ws[ws.max_row][1].font = Font(bold=True)
+        for r in rows:
+            ws.append([r["lp"], r["nazwa"], r["kod"], r["producent"], r["ilosc"], r["waga_szt"], r["waga"], r["zrodlo"]])
+    ws.append([])
+    ws.append(["", "WAGA OKUĆ RAZEM [kg]", "", "", "", "", waga])
+    for col, wdt in zip("ABCDEFGH", (5, 48, 14, 12, 8, 12, 10, 60)):
+        ws.column_dimensions[col].width = wdt
+    wm = wb.create_sheet("Rozbicie na meble")
+    wm.append(["L.P.", "NAZWA", "KOD"] + stems + ["SUMA"])
+    for c in wm[1]:
+        c.font = Font(bold=True)
+    for k in srt:
+        wm.append([k[1], (k[2] + "  [szuflady]") if k[0] else k[2], k[3]] + [per[k].get(s, 0) for s in stems]
+                  + [suma[k]["ilosc"]])
+    wm.append(["", "WAGA [kg]", ""] + [w for _, _, w in wyniki] + [waga])
+    wm.column_dimensions["B"].width = 48
+    wm.column_dimensions["C"].width = 14
+    wb.save(out / "ZBIORCZE_OKUCIA.xlsx")
+    uwagi = ["Meble w zestawieniu (waga okuć): " + ", ".join(f"{s} ({w:g} kg)" for s, _, w in wyniki)]
+    uwagi += [f"NIE POLICZONO — błąd przy {b}" for b in bledy]
+    try:
+        from pdf_okucia import write_pdf
+        write_pdf(out / "ZBIORCZE_OKUCIA.pdf", nazwa, f"{len(wyniki)} mebli", ", ".join(tks), main_rows, waga,
+                  uwagi, ZDJECIA, szuf_rows)
+    except Exception as e:
+        print(f"PDF zbiorczy nie powstał ({e}) — jest ZBIORCZE_OKUCIA.xlsx")
+    print(f"\nZBIORCZE: {len(wyniki)} mebli, {len(main_rows) + len(szuf_rows)} pozycji, waga okuć {waga} kg -> {out}")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paczka", type=Path, help="zip od projektanta albo rozpakowany folder")
+    ap.add_argument("paczka", type=Path, nargs="+", help="zip od projektanta albo rozpakowany folder (można kilka)")
     ap.add_argument("--tk", help="tydzień kalendarzowy (domyślnie z daty utworzenia projektu)")
-    ap.add_argument("--out", type=Path, default=Path("wyniki"))
+    ap.add_argument("--out", type=Path, help="folder wyników (domyślnie 'wyniki' obok paczki)")
     a = ap.parse_args()
 
-    if not a.paczka.exists():
-        raise FileNotFoundError(f"nie ma takiego pliku/folderu: {a.paczka}")
-    a.out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="p2b") as tmp:
-        pkgs = open_packages(a.paczka, Path(tmp))
-        for top, dft, pkg in pkgs:
-            out = a.out / (dft or top).stem if len(pkgs) > 1 else a.out
-            run_one(top, dft, a.tk, out, pkg)
-    return 0
+    wyniki, bledy = [], []
+    for paczka in a.paczka:
+        base = a.out or paczka.resolve().parent / "wyniki"
+        print(f"\n=== {paczka.name}")
+        try:
+            if not paczka.exists():
+                raise FileNotFoundError(f"nie ma takiego pliku/folderu: {paczka}")
+            base.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="p2b") as tmp:
+                pkgs = open_packages(paczka, Path(tmp))
+                for top, dft, pkg in pkgs:
+                    out = base / (dft or top).stem if len(pkgs) > 1 else base
+                    wyniki.append(run_one(top, dft, a.tk, out, pkg))
+        except Exception:
+            import traceback
+            err = traceback.format_exc()
+            bledy.append(paczka.name)
+            print(f"\n!!! BŁĄD przy {paczka.name} — wyślij ten tekst albo plik BLAD.txt z folderu wyniki:\n" + err)
+            try:
+                base.mkdir(parents=True, exist_ok=True)
+                (base / f"BLAD_{paczka.stem}.txt").write_text(str(paczka) + "\n\n" + err, encoding="utf-8")
+            except Exception:
+                pass
+    if len(wyniki) > 1:
+        write_zbiorcze(a.out or a.paczka[0].resolve().parent / "wyniki", wyniki, bledy)
+    if bledy:
+        print("\n!!! NIE POLICZONO: " + ", ".join(bledy))
+    return 1 if bledy else 0
 
 
 if __name__ == "__main__":

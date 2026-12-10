@@ -5,7 +5,7 @@ Dla Claude Code w lokalnej sesji na komputerze Rafała. Przeczytaj w całości p
 ## Co to jest
 `paczka2bom.py` czyta paczki Pack&Go TopSolid Wood v6 od projektanta (Łukasz) i robi:
 CSV formatek (BOM do cięcia), listę okuć xlsx + PDF w układzie IMOS „Akcesoria”, raport lakieru.
-Uruchamianie: przeciągnij zip/folder paczki na `uruchom.bat` → folder `wyniki` obok paczki.
+Uruchamianie: przeciągnij zip/folder paczki na `uruchom.bat` → folder `wyniki` obok paczki. Kilka paczek naraz → dodatkowo `ZBIORCZE_OKUCIA.pdf/.xlsx`.
 `porownaj.bat` — porównanie dwóch CSV (stary / poprawka).
 
 Pliki: `paczka2bom.py` (reguły, okucia, BOM), `topsolid6.py` (czytnik formatu .top/.dft),

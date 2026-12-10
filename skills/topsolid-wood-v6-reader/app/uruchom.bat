@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem Przeciagnij paczke zip (albo folder z toc.dat) na ten plik.
+rem Przeciagnij paczke zip (albo folder z toc.dat) na ten plik - mozna kilka/kilkanascie naraz.
 rem Wyniki trafiaja do folderu "wyniki" obok paczki - folder otworzy sie sam na koniec.
 set "HERE=%~dp0"
 if not exist "%HERE%paczka2bom.py" (
@@ -32,21 +32,16 @@ if "%~1"=="" (
   pause
   exit /b
 )
-:next
-if "%~1"=="" goto done
+:: wszystkie przeciagniete paczki naraz - przy 2+ meblach powstaje tez ZBIORCZE_OKUCIA.pdf/.xlsx
 set "OUT=%~dp1wyniki"
-echo.
-echo === %~nx1
-%PY% "%HERE%paczka2bom.py" "%~1" --out "%OUT%"
+%PY% "%HERE%paczka2bom.py" %*
 if errorlevel 1 (
   echo.
-  echo !!! BLAD przy %~nx1 - zrob zrzut ekranu albo wyslij plik "%OUT%\BLAD.txt"
+  echo !!! BYL BLAD przy ktorejs paczce - zrob zrzut ekranu albo wyslij plik BLAD_*.txt z folderu wyniki
 ) else (
+  echo.
   echo Wyniki: %OUT%
 )
 if exist "%OUT%" start "" explorer "%OUT%"
-shift
-goto next
-:done
 echo.
 pause

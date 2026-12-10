@@ -5,11 +5,15 @@
 2. Skopiuj folder `app` na dysk, np. `C:\paczka2bom`.
 3. Przeciągnij paczkę zip od projektanta (albo folder z `toc.dat`) na `uruchom.bat`.
    Za pierwszym razem doinstaluje `numpy` i `openpyxl`. Wyniki: folder `wyniki` obok paczki.
+   Można przeciągnąć kilka/kilkanaście paczek naraz (zaznacz wszystkie zipy → przeciągnij na `uruchom.bat`):
+   każdy mebel dostaje swoje pliki, a dodatkowo powstaje `ZBIORCZE_OKUCIA.pdf` i `ZBIORCZE_OKUCIA.xlsx`
+   (suma okuć wszystkich mebli + arkusz „Rozbicie na meble”). Błąd w jednej paczce nie zatrzymuje pozostałych
+   (opis błędu w `BLAD_<paczka>.txt`, a w zbiorczym PDF uwaga „NIE POLICZONO”).
    Tydzień TK jest podpowiadany z daty projektu; inny podasz z wiersza poleceń: `py paczka2bom.py 256.zip --tk 47`.
 
 ```
 pip install numpy openpyxl reportlab pillow
-python paczka2bom.py 256.zip [--tk 46] [--out wyniki]
+python paczka2bom.py 256.zip [267.zip ...] [--tk 46] [--out wyniki]
 ```
 Wejście: zip „Pack and Go” od projektanta (albo rozpakowany folder z `toc.dat`). Pliki źródłowe są tylko czytane.
 
