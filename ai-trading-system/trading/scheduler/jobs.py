@@ -139,7 +139,12 @@ def monitor(s, st):
     if hasattr(b, "process_resting"):
         for cid in b.process_resting():
             audit(s, "system:paper", "PAPER_FILL", {"client_order_id": cid})
-    OMS(s, st, b, q).sync_open_orders()
+    oms = OMS(s, st, b, q)
+    oms.sync_open_orders()
+    limits, _, _ = active_limits(s, st)
+    expired = oms.expire_stale_entries(limits.approval.proposal_ttl_minutes)
+    if expired:
+        notify("Wygasłe zlecenia kupna", f"Anulowano {len(expired)} niewypełnionych zleceń (starszych niż TTL).")
     snap = build_snapshot(s, b)
     fx = get_state(s, f"fx_{snap.currency}PLN").get("rate")
     bench = {}
@@ -149,7 +154,6 @@ def monitor(s, st):
             bench[bm["symbol"]] = float(bq.price)
     s.add(EquitySnapshot(is_live=b.is_live, equity=snap.equity, cash=snap.cash, invested=snap.invested,
                          currency=snap.currency, fx_to_pln=Decimal(str(fx)) if fx else None, benchmark=bench))
-    limits, _, _ = active_limits(s, st)
     checks = RiskEngine(limits, load_universe(st.universe_file)).portfolio_state_checks(snap, utcnow())
     bad = [c for c in checks if not c.ok]
     if bad:
@@ -219,6 +223,11 @@ def recover_on_start() -> None:
         audit(s, "system:scheduler", "SCHEDULER_START", {"holder": HOLDER})
         try:
             mode, q, b = _ctx(s, st)
+            if hasattr(b, "harden_account"):
+                # Druga linia obrony po stronie brokera: bez krótkiej sprzedaży i bez dźwigni.
+                cfg = b.harden_account()
+                audit(s, "system:recovery", "BROKER_ACCOUNT_HARDENED",
+                      {"no_shorting": cfg.get("no_shorting"), "max_margin_multiplier": cfg.get("max_margin_multiplier")})
             OMS(s, st, b, q).sync_open_orders()
             unknown = s.query(Order).filter(Order.status.in_(["UNKNOWN", "SUBMITTING"])).count()
             if unknown:

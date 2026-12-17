@@ -49,6 +49,7 @@ w kodzie**, który egzekwuje limity niezależnie od modelu.
 | [docs/05-bezpieczenstwo.md](docs/05-bezpieczenstwo.md) | Sekrety, uprawnienia brokera, 2FA, prompt injection, lista kontrolna przed LIVE |
 | [docs/06-backtest-raport.md](docs/06-backtest-raport.md) · [06a](docs/06a-interpretacja-backtestow.md) | Wyniki backtestów i ich interpretacja |
 | [docs/07-plan-wdrozenia.md](docs/07-plan-wdrozenia.md) | Etapy, status, kolejne kroki, otwarte pytania |
+| [docs/08-start-paper-trading.md](docs/08-start-paper-trading.md) | **Start paper tradingu na Alpaca: konto, klucze, uruchomienie** |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Kill switch, wstrzymania, restart, kopie, rotacja kluczy |
 
 ## Szybki start

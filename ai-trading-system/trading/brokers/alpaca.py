@@ -12,6 +12,7 @@ Bezpieczeństwo:
 
 from __future__ import annotations
 
+import time
 from decimal import Decimal
 
 import httpx
@@ -35,12 +36,18 @@ class AlpacaBroker(Broker):
     name = "alpaca"
 
     def __init__(self, key_id: str, secret: str, is_live: bool = False, sectors: dict[str, str] | None = None,
-                 timeout: float = 10.0):
+                 timeout: float = 10.0, transport: httpx.BaseTransport | None = None):
+        # Klucze Alpaca: paper zaczynają się od "PK", rzeczywiste od "AK". Klucz z niewłaściwego
+        # środowiska w złym miejscu to błąd konfiguracji — odmawiamy zamiast „próbować”.
+        if not is_live and key_id.startswith("AK"):
+            raise BrokerError("Klucz Alpaca wygląda na klucz RZECZYWISTY (AK…) — w trybie paper dozwolone tylko klucze PK…")
+        if is_live and key_id.startswith("PK"):
+            raise BrokerError("Klucz Alpaca wygląda na klucz PAPER (PK…) — tryb rzeczywisty wymaga klucza AK…")
         self.is_live = is_live
         self.sectors = sectors or {}
         self._c = httpx.Client(
             base_url=LIVE_URL if is_live else PAPER_URL, timeout=timeout,
-            headers={"APCA-API-KEY-ID": key_id, "APCA-API-SECRET-KEY": secret},
+            headers={"APCA-API-KEY-ID": key_id, "APCA-API-SECRET-KEY": secret}, transport=transport,
         )
 
     def _req(self, method: str, path: str, **kw) -> httpx.Response:
@@ -137,7 +144,19 @@ class AlpacaBroker(Broker):
             raise BrokerError(f"Alpaca get_order HTTP {r.status_code}", retryable=True)
         return self._parse(r.json())
 
-    def cancel_order(self, client_order_id: str) -> None:
+    def cancel_order(self, client_order_id: str, wait_s: float = 5.0) -> None:
+        """Anuluje i czeka na potwierdzenie (Alpaca anuluje asynchronicznie — bez czekania
+        kolejne zlecenie SELL zostałoby odrzucone, bo ilość jest zablokowana przez stop-loss)."""
         o = self.get_order(client_order_id)
-        if o and o.broker_order_id and o.status in ("SUBMITTED", "PARTIALLY_FILLED"):
-            self._req("DELETE", f"/v2/orders/{o.broker_order_id}")
+        if not (o and o.broker_order_id and o.status in ("SUBMITTED", "PARTIALLY_FILLED")):
+            return
+        r = self._req("DELETE", f"/v2/orders/{o.broker_order_id}")
+        if r.status_code not in (200, 204, 422):  # 422: zlecenie już nieanulowalne (np. wypełnione)
+            raise BrokerError(f"Alpaca cancel HTTP {r.status_code}", retryable=True)
+        deadline = time.monotonic() + wait_s
+        while time.monotonic() < deadline:
+            cur = self.get_order(client_order_id)
+            if cur is None or cur.status not in ("SUBMITTED", "PARTIALLY_FILLED"):
+                return
+            time.sleep(0.25)
+        raise BrokerError(f"Anulowanie {client_order_id} niepotwierdzone w {wait_s:.0f} s", uncertain=True)

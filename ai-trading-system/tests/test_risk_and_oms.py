@@ -196,3 +196,39 @@ def test_paper_stop_loss_triggers(env, s):
     q.set("AAPL", 184)
     assert b.process_resting() == ["sl1"]
     assert "AAPL" not in b.get_account().positions
+
+
+class _CancelTracker:
+    is_live = False
+    name = "fake"
+
+    def __init__(self):
+        self.canceled = []
+
+    def cancel_order(self, cid):
+        self.canceled.append(cid)
+
+    def get_order(self, cid):
+        from trading.brokers.base import BrokerOrder
+
+        return BrokerOrder(cid, "b-" + cid, "CANCELED")
+
+
+def test_stale_unfilled_entry_orders_expire(s, env):
+    from trading.db import utcnow
+
+    old = utcnow() - dt.timedelta(minutes=300)
+    common = dict(broker="fake", is_live=False, symbol="AAPL", order_type="limit", quantity=D(5),
+                  limit_price=D(200), currency="USD", created_at=old)
+    s.add_all([
+        Order(client_order_id="stale", side="BUY", status="SUBMITTED", **common),
+        Order(client_order_id="partial", side="BUY", status="PARTIALLY_FILLED", filled_qty=D(2), **common),
+        Order(client_order_id="stop", side="SELL", status="SUBMITTED", parent_client_order_id="x", **common),
+        Order(client_order_id="fresh", side="BUY", status="SUBMITTED",
+              **{**common, "created_at": utcnow() - dt.timedelta(minutes=10)}),
+    ])
+    s.commit()
+    b = _CancelTracker()
+    expired = OMS(s, env, b, StaticQuoteProvider("USD")).expire_stale_entries(240)
+    assert expired == ["stale"] and b.canceled == ["stale"]
+    assert s.query(Order).filter_by(client_order_id="stale").one().status == "CANCELED"

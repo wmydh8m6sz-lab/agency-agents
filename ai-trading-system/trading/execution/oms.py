@@ -78,6 +78,11 @@ class OMS:
     def __init__(self, s: Session, settings: Settings, broker: Broker, quotes: QuoteProvider):
         self.s, self.settings, self.broker, self.quotes = s, settings, broker, quotes
 
+    def _cost_model(self) -> str:
+        # Paper (także Alpaca paper) jest próbą generalną przed IBKR — koszty liczymy jak u IBKR,
+        # żeby silnik ryzyka odrzucał zlecenia, które realnie byłyby nieopłacalne.
+        return self.broker.name if self.broker.is_live else "ibkr"
+
     def _risk_engine(self) -> RiskEngine:
         limits, _, _ = active_limits(self.s, self.settings)
         return RiskEngine(limits, load_universe(self.settings.universe_file))
@@ -89,7 +94,7 @@ class OMS:
         q = self.quotes.get_quote(intent.symbol)
         costs = None
         if q is not None:
-            costs = estimate_costs(self.broker.name, intent.quantity * (intent.limit_price or q.price),
+            costs = estimate_costs(self._cost_model(), intent.quantity * (intent.limit_price or q.price),
                                    intent.quantity, q, needs_fx=intent.currency != snap.currency)
         return self._risk_engine().evaluate(intent, snap, q, costs, now)  # type: ignore[arg-type]
 
@@ -128,7 +133,7 @@ class OMS:
             raise TradingBlocked(str(e)) from e
         q = self.quotes.get_quote(intent.symbol)
         needs_fx = intent.currency != snap.currency
-        costs = estimate_costs(self.broker.name, intent.quantity * (intent.limit_price or (q.price if q else Decimal(0))),
+        costs = estimate_costs(self._cost_model(), intent.quantity * (intent.limit_price or (q.price if q else Decimal(0))),
                                intent.quantity, q, needs_fx) if q else None
         decision = self._risk_engine().evaluate(intent, snap, q, costs, now)  # type: ignore[arg-type]
         audit(s, "agent:risk_manager", "RISK_DECISION", {"client_order_id": cid, **decision.to_dict()})
@@ -200,6 +205,32 @@ class OMS:
         order.avg_fill_price = r.avg_fill_price
         order.commission = r.commission
         order.error = r.reason or None
+
+    def expire_stale_entries(self, ttl_minutes: int, actor: str = "system:oms") -> list[str]:
+        """Anuluje niewypełnione zlecenia KUPNA starsze niż TTL propozycji.
+
+        Zlecenie wejścia jest GTC (żeby zlecenia ochronne bracket przetrwały noc), więc bez tego
+        mogłoby wypełnić się wiele dni później po nieaktualnej już cenie i analizie.
+        Częściowo wypełnione zlecenia NIE są anulowane automatycznie — tylko powiadomienie.
+        """
+        cutoff = utcnow() - dt.timedelta(minutes=ttl_minutes)
+        rows = self.s.execute(select(Order).where(
+            Order.side == "BUY", Order.parent_client_order_id.is_(None), Order.is_live == self.broker.is_live,
+            Order.status.in_(["SUBMITTED", "PARTIALLY_FILLED"]), Order.created_at < cutoff)).scalars().all()
+        expired = []
+        for o in rows:
+            if o.filled_qty and o.filled_qty > 0:
+                audit(self.s, actor, "STALE_PARTIAL_FILL", {"client_order_id": o.client_order_id, "filled": str(o.filled_qty)})
+                continue
+            self.broker.cancel_order(o.client_order_id)
+            r = self.broker.get_order(o.client_order_id)
+            if r is not None:
+                self._apply(o, r)
+            audit(self.s, actor, "ENTRY_ORDER_EXPIRED", {"client_order_id": o.client_order_id, "symbol": o.symbol,
+                                                         "status": o.status})
+            expired.append(o.client_order_id)
+        self.s.commit()
+        return expired
 
     def sync_open_orders(self) -> int:
         """Aktualizuje statusy otwartych zleceń; wykrywa rozjazdy."""

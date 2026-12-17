@@ -9,6 +9,7 @@ Użycie: python scripts/init_secrets.py [--dir secrets]
 import argparse
 import os
 import secrets
+import sys
 from pathlib import Path
 
 APP_GID = 10001  # grupa użytkownika `ats` w obrazie (Dockerfile)
@@ -26,14 +27,25 @@ def main() -> None:
         pg.write_text(secrets.token_urlsafe(32))
     for name in OPTIONAL:
         (d / name).touch(exist_ok=True)
+    if sys.platform == "darwin":
+        # Docker Desktop (macOS) montuje pliki z uprawnieniami hosta, a grupa 10001 nie istnieje na Macu:
+        # katalog 700 (tylko Ty), pliki 644 (czytelne dla procesu w kontenerze).
+        os.chmod(d, 0o700)
+        for p in d.iterdir():
+            os.chmod(p, 0o644)
+    else:
+        _linux_perms(d)
+    empty = [p.name for p in sorted(d.iterdir()) if not p.read_text().strip()]
+    print(f"Sekrety w {d}/ gotowe. Puste (funkcje wyłączone do czasu uzupełnienia): {', '.join(empty) or 'brak'}")
+
+
+def _linux_perms(d: Path) -> None:
     try:
         for p in [d, *d.iterdir()]:
             os.chown(p, -1, APP_GID)
             os.chmod(p, 0o750 if p.is_dir() else 0o640)
     except PermissionError:
         print(f"Uruchom jako root lub: sudo chgrp -R {APP_GID} {d} && sudo chmod 750 {d} && sudo chmod 640 {d}/*")
-    empty = [p.name for p in sorted(d.iterdir()) if not p.read_text().strip()]
-    print(f"Sekrety w {d}/ gotowe. Puste (funkcje wyłączone do czasu uzupełnienia): {', '.join(empty) or 'brak'}")
 
 
 if __name__ == "__main__":

@@ -1,18 +1,18 @@
 # 07. Plan wdrożenia (etapy)
 
-Legenda: ✅ zrobione · 🔶 czeka na Twoją decyzję · ⏳ do wykonania · 🔒 wymaga Twojej odrębnej zgody
+Legenda: ✅ zrobione · 🟢 w toku · 🔶 czeka na Twoją decyzję · ⏳ do wykonania · 🔒 wymaga Twojej odrębnej zgody
 
 | # | Etap | Status | Rezultat i kryterium ukończenia |
 |---|---|---|---|
 | 1 | Research GitHub i audyt bibliotek | ✅ | [01-research-github.md](01-research-github.md) |
-| 2 | Porównanie brokerów (rezydent PL) | ✅ / 🔶 | [02-porownanie-brokerow.md](02-porownanie-brokerow.md). **Do zatwierdzenia: IBKR Ireland (LIVE), Alpaca paper (rozwój)** |
+| 2 | Porównanie brokerów (rezydent PL) | ✅ | [02-porownanie-brokerow.md](02-porownanie-brokerow.md). **Zatwierdzone przez właściciela 2026-12-17: IBKR Ireland (docelowo LIVE), Alpaca paper (paper trading)** |
 | 3 | Architektura i bezpieczeństwo | ✅ | [03-architektura.md](03-architektura.md), [05-bezpieczenstwo.md](05-bezpieczenstwo.md) |
 | 4 | Rdzeń: konfiguracja, baza, audyt, silnik ryzyka, kill switch, tryby | ✅ | Testy jednostkowe zielone |
 | 5 | Brokerzy (paper, Alpaca, IBKR) i OMS | ✅ / ⏳ | Paper i Alpaca gotowe. **Adapter IBKR napisany, ale nieprzetestowany** na koncie paper IBKR (etap 10). |
 | 6 | 12 agentów (SKILL.md) i proces 13 kroków | ✅ | Działa z LLM i bez (tryb ilościowy). Test z atrapą API. |
 | 7 | Backtesty (walk-forward, koszty, kryzysy, PLN) | ✅ | [06-backtest-raport.md](06-backtest-raport.md), [06a-interpretacja-backtestow.md](06a-interpretacja-backtestow.md) |
 | 8 | Panel (PL, jasny i ciemny, iPhone), 2FA, harmonogram, watchdog, Docker | ✅ | `docker compose up` uruchamia api, scheduler, watchdog i postgres (sprawdzone) |
-| 9 | **Paper trading z danymi rzeczywistymi** | 🔶 | Wymaga: darmowego konta Alpaca (klucz paper), 💳 klucza Claude API z budżetem. Czas: min. 4–8 tygodni. Kryteria: brak incydentów OMS, raporty tygodniowe, porównanie z benchmarkiem. |
+| 9 | **Paper trading z danymi rzeczywistymi** | 🟢 start zatwierdzony 2026-12-17 | Instrukcja: [08-start-paper-trading.md](08-start-paper-trading.md). Wymaga: darmowego konta Alpaca (klucz paper) i miejsca uruchomienia (komputer lub VPS); AI opcjonalnie (💳 klucz Claude API). Czas: min. 4–8 tygodni. Kryteria: brak incydentów OMS, raporty tygodniowe, porównanie z benchmarkiem. |
 | 10 | Konto IBKR: paper i test adaptera | 🔶 | Otwarcie rachunku IBKR IE (Cash), użytkownik API bez wypłat, IB Gateway w profilu `ibkr`, testy integracyjne na porcie 4002. |
 | 11 | Przegląd przed LIVE | ⏳ | Lista kontrolna z [05-bezpieczenstwo.md](05-bezpieczenstwo.md) §8. Raport z paper tradingu. Ustalenie sufitów kapitału. |
 | 12 | **LIVE APPROVAL** (każda transakcja zatwierdzana przez Ciebie) | 🔒 | Tylko po Twojej jednoznacznej zgodzie: `ATS_ENV=prod`, `ATS_LIVE_TRADING_ENABLED=true`, następnie 2FA i fraza w panelu. Start z małym kapitałem. |

@@ -2,7 +2,7 @@
 PY ?= .venv/bin/python
 DEMO_ENV = ATS_ENV=test ATS_DEMO_DATA=true ATS_LLM_ENABLED=false ATS_COOKIE_SECURE=false
 
-.PHONY: venv test lint backtest demo secrets up down logs kill
+.PHONY: venv test lint backtest demo secrets up down logs kill check-alpaca
 
 venv:
 	python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
@@ -38,3 +38,7 @@ logs:
 # Awaryjne zatrzymanie z poziomu serwera (działa nawet przy niedziałającym panelu)
 kill:
 	docker compose exec api python -c "from trading.config import get_settings as g; g().kill_switch_file.write_text('manual')"
+
+# Weryfikacja kluczy i rachunku Alpaca PAPER (tylko odczyt + zabezpieczenie: bez shortu i dźwigni)
+check-alpaca:
+	docker compose run --rm --no-deps api python scripts/check_alpaca.py --harden
