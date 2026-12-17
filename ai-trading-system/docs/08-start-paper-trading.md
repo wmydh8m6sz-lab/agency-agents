@@ -26,7 +26,7 @@ a monitoring najlepiej przez całą dobę.
 | Opcja | Koszt | Uwagi |
 |---|---|---|
 | A. Twój komputer (Mac/PC z Docker Desktop) | 0 | Dobre na start. Komputer musi być włączony i nieuśpiony w godzinach sesji. Po wybudzeniu harmonogram sam wykona rekonsyliację. |
-| B. VPS w UE (np. Hetzner CX22) | 💳 ok. 5 EUR/mies. | Prawdziwe 24/7, docelowe środowisko przed LIVE. Wymaga Twojej zgody na koszt. |
+| **B. VPS w UE (Hetzner CX22) — wybrane 2026-12-17** | 💳 ok. 5–6 EUR/mies. | 24/7, obsługa wyłącznie z iPhone'a: **[09-serwer-z-telefonu.md](09-serwer-z-telefonu.md)** (bez terminala; poniższe kroki 3–4 nie są wtedy potrzebne). |
 
 ## 3. Instalacja (na wybranej maszynie)
 

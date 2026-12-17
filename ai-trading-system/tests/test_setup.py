@@ -1,0 +1,82 @@
+"""Kreator pierwszego uruchomienia i wymiana kluczy Alpaca (FastAPI TestClient)."""
+
+import pyotp
+import pytest
+from fastapi.testclient import TestClient
+
+H = {"X-ATS-Request": "1"}
+PK, SK = "PKTESTKEY1234567890", "s" * 40
+
+
+@pytest.fixture()
+def client(env):
+    from trading.api.app import app
+
+    with TestClient(app) as c:
+        yield c
+
+
+def _setup(c, **kw):
+    sec = c.post("/api/setup/totp", headers=H).json()["secret"]
+    body = {"password": "bardzo-dlugie-haslo", "totp": pyotp.TOTP(sec).now(), "alpaca_key": PK, "alpaca_secret": SK,
+            "notifications": True, **kw}
+    return sec, c.post("/api/setup/complete", json=body, headers=H)
+
+
+def test_setup_flow_then_locked(client, env):
+    from trading.config import get_settings
+
+    assert client.get("/api/setup/status").json() == {"needed": True}
+    sec, r = _setup(client)
+    assert r.status_code == 200 and r.json()["ntfy_url"].startswith("https://ntfy.sh/ats-")
+    st = get_settings()
+    assert st.secret("ALPACA_API_KEY") == PK and st.admin_password_hash and st.ntfy_url
+    mode = (st.secrets_dir / "alpaca_api_secret").stat().st_mode & 0o777
+    assert mode == 0o600
+    assert client.get("/api/setup/status").json() == {"needed": False}
+    # Kreator trwale wyłączony — nie da się nadpisać hasła ani 2FA.
+    assert client.post("/api/setup/totp", headers=H).status_code == 409
+    assert _setup_again(client).status_code == 409
+    # Logowanie nowymi danymi.
+    import time
+    time.sleep(0)  # kod 2FA jest jednorazowy — w logowaniu używamy kolejnego okna
+    code = pyotp.TOTP(sec).at(int(time.time()) + 30)
+    assert client.post("/api/login", json={"username": "admin", "password": "bardzo-dlugie-haslo", "totp": code}).status_code == 200
+
+
+def _setup_again(c):
+    return c.post("/api/setup/complete", headers=H, json={"password": "inne-haslo-12345", "totp": "123456"})
+
+
+def test_setup_rejects_bad_code_live_key_and_missing_csrf(client):
+    sec = client.post("/api/setup/totp", headers=H).json()["secret"]
+    ok_code = pyotp.TOTP(sec).now()
+    bad = {"password": "bardzo-dlugie-haslo", "totp": "000000" if ok_code != "000000" else "111111"}
+    assert client.post("/api/setup/complete", json=bad, headers=H).status_code == 400
+    live = {"password": "bardzo-dlugie-haslo", "totp": ok_code, "alpaca_key": "AKLIVEKEY123456789", "alpaca_secret": SK}
+    assert client.post("/api/setup/complete", json=live, headers=H).status_code == 400
+    assert client.post("/api/setup/totp").status_code == 403
+    assert client.get("/api/setup/status").json() == {"needed": True}
+
+
+def test_setup_lifts_pre_setup_halt_in_paper(client, s):
+    from trading.risk import state as rstate
+
+    rstate.halt_trading(s, "system:scheduler", "Brak kluczy")
+    s.commit()
+    _, r = _setup(client)
+    assert r.status_code == 200
+    s.expire_all()
+    assert not rstate.halt_state(s).get("active")
+
+
+def test_key_rotation_requires_2fa(client):
+    sec, _ = _setup(client)
+    import time
+    login_code = pyotp.TOTP(sec).at(int(time.time()) + 30)
+    client.post("/api/login", json={"username": "admin", "password": "bardzo-dlugie-haslo", "totp": login_code})
+    r = client.post("/api/settings/alpaca-keys", headers=H, json={"alpaca_key": "PKNEWKEY1234567890", "alpaca_secret": SK, "totp": "000000"})
+    assert r.status_code == 403
+    code = pyotp.TOTP(sec).at(int(time.time()) - 30)
+    r = client.post("/api/settings/alpaca-keys", headers=H, json={"alpaca_key": "PKNEWKEY1234567890", "alpaca_secret": SK, "totp": code})
+    assert r.status_code == 200

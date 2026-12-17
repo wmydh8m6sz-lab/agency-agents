@@ -23,9 +23,10 @@ def notify(title: str, message: str, priority: str = "default") -> None:
     del _sent[:-200]
     log.warning("POWIADOMIENIE [%s] %s: %s", priority, title, message)
     st = get_settings()
-    if st.ntfy_url:
+    ntfy_url = st.ntfy_url or st.secret("ATS_NTFY_URL")  # adres z kreatora panelu (czytany na bieżąco)
+    if ntfy_url:
         try:
-            httpx.post(st.ntfy_url, content=message.encode(), timeout=5,
+            httpx.post(ntfy_url, content=message.encode(), timeout=5,
                        headers={"Title": title.encode("ascii", "replace").decode(),
                                 "Priority": {"high": "5", "default": "3", "low": "2"}.get(priority, "3")})
         except httpx.HTTPError as e:

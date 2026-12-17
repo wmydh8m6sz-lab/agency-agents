@@ -44,10 +44,10 @@ class TradingMode(str, enum.Enum):
 
 
 def _secret_file(name: str) -> str | None:
-    """Docker secrets: /run/secrets/<name>."""
+    """Docker secrets: /run/secrets/<name> (pusty plik = brak sekretu)."""
     p = Path("/run/secrets") / name
     if p.is_file():
-        return p.read_text().strip()
+        return p.read_text().strip() or None
     return None
 
 
@@ -96,10 +96,24 @@ class Settings(BaseSettings):
     demo_data: bool = False
     max_quote_age_seconds: int = 900
     data_dir: Path = ROOT / "var" / "data"
+    # Sekrety zapisane przez kreator pierwszego uruchomienia w panelu (wolumen var/, pliki 600).
+    secrets_dir: Path = ROOT / "var" / "secrets"
 
     def secret(self, name: str) -> str | None:
-        """Pobiera sekret z /run/secrets lub zmiennej środowiskowej (np. ALPACA_API_KEY)."""
-        return _secret_file(name.lower()) or os.environ.get(name.upper()) or None
+        """Sekret z /run/secrets (Docker secrets), z var/secrets (kreator w panelu) lub ze zmiennej środowiskowej."""
+        local = self.secrets_dir / name.lower()
+        from_local = local.read_text().strip() if local.is_file() else ""
+        return _secret_file(name.lower()) or from_local or os.environ.get(name.upper()) or None
+
+    def write_secret(self, name: str, value: str) -> None:
+        """Zapisuje sekret do var/secrets (tylko kreator i formularze panelu chronione 2FA)."""
+        self.secrets_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.secrets_dir, 0o700)
+        p = self.secrets_dir / name.lower()
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(value)
+        os.chmod(tmp, 0o600)
+        tmp.replace(p)
 
 
 @lru_cache
@@ -115,6 +129,8 @@ def get_settings() -> Settings:
             s.admin_totp_secret = SecretStr(sec)
     if not s.admin_password_hash:
         s.admin_password_hash = s.secret("ATS_ADMIN_PASSWORD_HASH") or ""
+    if not s.ntfy_url:
+        s.ntfy_url = s.secret("ATS_NTFY_URL") or ""
     # Twarda reguła: środowisko TEST nigdy nie dopuszcza handlu rzeczywistego.
     if s.env == Environment.TEST:
         s.live_trading_enabled = False

@@ -284,6 +284,11 @@ class DecisionPipeline:
                              proposal_id=prop.id, asset_class=inst.asset_class)
         try:
             order = self.oms.place(intent, actor)
+            tag = "RZECZYWISTE" if self.broker.is_live else "PAPER"
+            what = "Kupno" if side == Side.BUY else "Sprzedaż"
+            stop = f", stop-loss {prop.stop_loss}" if side == Side.BUY and prop.stop_loss else ""
+            notify(f"[{tag}] Zlecenie: {what} {prop.symbol}",
+                   f"{prop.quantity} szt., limit {prop.limit_price} {prop.currency}{stop}. Status: {order.status}")
             if side == Side.BUY and order.status == "FILLED" and prop.stop_loss and not self.broker.name == "alpaca":
                 # Broker paper/IBKR-bez-bracket: osobne zlecenie stop-loss chroniące pozycję.
                 self.oms_stop(prop, order.client_order_id)

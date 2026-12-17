@@ -50,6 +50,7 @@ w kodzie**, który egzekwuje limity niezależnie od modelu.
 | [docs/06-backtest-raport.md](docs/06-backtest-raport.md) · [06a](docs/06a-interpretacja-backtestow.md) | Wyniki backtestów i ich interpretacja |
 | [docs/07-plan-wdrozenia.md](docs/07-plan-wdrozenia.md) | Etapy, status, kolejne kroki, otwarte pytania |
 | [docs/08-start-paper-trading.md](docs/08-start-paper-trading.md) | **Start paper tradingu na Alpaca: konto, klucze, uruchomienie** |
+| [docs/09-serwer-z-telefonu.md](docs/09-serwer-z-telefonu.md) | **Serwer 24/7 obsługiwany z iPhone'a (Hetzner + Tailscale), kreator w panelu** |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Kill switch, wstrzymania, restart, kopie, rotacja kluczy |
 
 ## Szybki start

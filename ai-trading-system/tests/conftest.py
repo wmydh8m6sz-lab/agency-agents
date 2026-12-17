@@ -13,10 +13,12 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ATS_DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
     monkeypatch.setenv("ATS_KILL_SWITCH_FILE", str(tmp_path / "KILL"))
     monkeypatch.setenv("ATS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ATS_SECRETS_DIR", str(tmp_path / "secrets"))
+    monkeypatch.setenv("ATS_COOKIE_SECURE", "false")
     monkeypatch.setenv("ATS_ENV", "test")
     monkeypatch.setenv("ATS_LLM_ENABLED", "false")
     for k in list(os.environ):
-        if k.startswith(("ALPACA_", "ANTHROPIC_")):
+        if k.startswith(("ALPACA_", "ANTHROPIC_", "ATS_ADMIN_", "ATS_SESSION_", "ATS_NTFY")):
             monkeypatch.delenv(k, raising=False)
     from trading import config, db
 

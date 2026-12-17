@@ -245,7 +245,13 @@ class OMS:
                     o.error = "Broker nie zna zlecenia (nie dotarło)"
                 continue
             if r.status != o.status or r.filled_qty != o.filled_qty:
+                was_filled = o.status == "FILLED"
                 self._apply(o, r)
+                if o.status == "FILLED" and not was_filled:
+                    tag = "PAPER" if not o.is_live else "RZECZYWISTE"
+                    what = {"BUY": "Kupno", "SELL": "Sprzedaż"}.get(o.side, o.side)
+                    px = f" po {o.avg_fill_price:.2f} {o.currency}" if o.avg_fill_price else ""
+                    notify(f"[{tag}] Wykonano: {what} {o.symbol}", f"{o.filled_qty:g} szt.{px}")
                 audit(self.s, "system:oms", "ORDER_UPDATED", {"client_order_id": o.client_order_id, "status": o.status})
                 n += 1
         self.s.commit()

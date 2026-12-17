@@ -1,0 +1,4 @@
+#cloud-config
+# Wklej przy tworzeniu serwera (Hetzner: „Cloud config”). Zamień TYLKO klucz Tailscale w linii niżej.
+runcmd:
+  - export TS_AUTHKEY="tskey-auth-WKLEJ-TUTAJ"; curl -fsSL https://raw.githubusercontent.com/wmydh8m6sz-lab/agency-agents/claude/autonomous-ai-trading-system-sqhoz2/ai-trading-system/deploy/bootstrap.sh | bash

@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 APP_GID = 10001  # grupa użytkownika `ats` w obrazie (Dockerfile)
-OPTIONAL = ["anthropic_api_key", "alpaca_api_key", "alpaca_api_secret", "ats_sec_user_agent",
+# Puste pliki = wartość ustawiana później (dane logowania i klucze Alpaca — w kreatorze panelu).
+OPTIONAL = ["ats_session_secret", "ats_admin_password_hash", "ats_admin_totp_secret", "anthropic_api_key", "alpaca_api_key", "alpaca_api_secret", "ats_sec_user_agent",
             "telegram_bot_token", "ibkr_username", "ibkr_password"]
 
 

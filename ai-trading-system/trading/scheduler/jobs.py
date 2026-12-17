@@ -66,6 +66,8 @@ _hist = None
 
 def history_provider(st: Settings):
     global _hist
+    if isinstance(getattr(_hist, "inner", None), _NoHistory) and st.secret("ALPACA_API_KEY"):
+        _hist = None  # klucze dodane po starcie (kreator w panelu)
     if _hist is None and st.demo_data:
         from ..data.demo import DemoHistory
 

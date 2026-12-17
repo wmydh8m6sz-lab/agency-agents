@@ -363,8 +363,38 @@ function loadView(v) {
 function renderCharts() { renderEquity(); renderBacktest(); }
 async function refreshAll() { await loadStatus(); await loadView(currentView); }
 
+// ---------------- pierwsze uruchomienie ----------------
+function showSetup() { $("#app").classList.add("hidden"); $("#login-view").classList.add("hidden"); $("#setup-view").classList.remove("hidden"); }
+$("#setup-totp-btn").onclick = async () => {
+  try {
+    const r = await post("/api/setup/totp");
+    $("#setup-totp-link").href = r.uri; $("#setup-totp-secret").textContent = r.secret;
+    $("#setup-totp").classList.remove("hidden"); $("#setup-totp-btn").textContent = "Utwórz nowy klucz 2FA";
+  } catch (e) { $("#setup-error").textContent = e.message; }
+};
+$("#setup-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target); $("#setup-error").textContent = "";
+  if (f.get("password") !== f.get("password2")) { $("#setup-error").textContent = "Hasła nie są identyczne."; return; }
+  if ($("#setup-totp").classList.contains("hidden")) { $("#setup-error").textContent = "Najpierw utwórz klucz 2FA (krok 1)."; return; }
+  try {
+    const r = await post("/api/setup/complete", { password: f.get("password"), totp: f.get("totp"),
+      alpaca_key: f.get("alpaca_key") || "", alpaca_secret: f.get("alpaca_secret") || "", notifications: f.get("notifications") === "on" });
+    e.target.classList.add("hidden"); $("#setup-done").classList.remove("hidden");
+    if (r.ntfy_url) { $("#setup-ntfy-topic").textContent = r.ntfy_url.split("/").pop(); $("#setup-ntfy").classList.remove("hidden"); }
+  } catch (err) { $("#setup-error").textContent = err.message; }
+});
+$("#setup-login-btn").onclick = () => { $("#setup-view").classList.add("hidden"); showLogin(); };
+$("#ak-btn").onclick = async () => {
+  try { await post("/api/settings/alpaca-keys", { alpaca_key: $("#ak-key").value, alpaca_secret: $("#ak-secret").value, totp: $("#ak-totp").value }); toast("Zapisano klucze Alpaca"); }
+  catch (e) { toast(e.message); }
+  $("#ak-secret").value = ""; $("#ak-totp").value = "";
+};
+
 async function boot() {
   initTheme();
+  const st = await fetch("/api/setup/status").then((r) => r.json()).catch(() => ({ needed: false }));
+  if (st.needed) { showSetup(); return; }
   try {
     await loadStatus(); showApp(); await loadView("overview");
     const syms = await api("/api/universe").catch(() => []);

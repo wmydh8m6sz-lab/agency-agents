@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -17,6 +18,7 @@ from ..agents.llm import month_spend
 from ..audit.log import audit, verify_chain
 from ..brokers.factory import make_broker, make_quotes
 from ..config import ROOT, TradingMode, get_settings
+from ..data.providers import StaticQuoteProvider
 from ..db import AuditEvent, EquitySnapshot, LLMUsage, Order, Proposal, RiskLimitOverride, get_state, session, set_state, utcnow
 from ..execution.oms import build_snapshot
 from ..notify.notifier import recent as recent_notifications
@@ -24,15 +26,27 @@ from ..risk import state as rstate
 from ..risk.limits import editable_keys, is_tighter_or_equal
 from ..risk.service import active_limits, load_benchmarks, load_universe
 from . import auth
+from .setup import ensure_session_secret
+from .setup import router as setup_router
 
-app = FastAPI(title="ATS — panel", docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    ensure_session_secret()  # losowy sekret sesji przy pierwszym starcie (var/secrets)
+    yield
+
+
+app = FastAPI(title="ATS — panel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
+app.include_router(setup_router)
 _quotes = None
 
 
 def quotes():
     global _quotes
-    if _quotes is None:
-        _quotes = make_quotes(get_settings())
+    st = get_settings()
+    # Klucze mogły zostać dodane w kreatorze po starcie — wtedy przełączamy się na prawdziwe notowania.
+    if _quotes is None or (isinstance(_quotes, StaticQuoteProvider) and st.secret("ALPACA_API_KEY")):
+        _quotes = make_quotes(st)
     return _quotes
 
 

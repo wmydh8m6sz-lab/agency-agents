@@ -24,6 +24,46 @@
     </form>
   </div>
 
+  <!-- Pierwsze uruchomienie (aktywne tylko, dopóki nie ustawiono hasła) -->
+  <div id="setup-view" class="login-wrap hidden">
+    <form id="setup-form" class="card login setup" autocomplete="off">
+      <h1>Pierwsze uruchomienie</h1>
+      <p class="muted small">Trzy kroki. Wszystko zostaje na Twoim serwerze — nic nie trafia do repozytorium.</p>
+
+      <h2>1. Kod 2FA</h2>
+      <button class="btn" type="button" id="setup-totp-btn">Utwórz klucz 2FA</button>
+      <div id="setup-totp" class="hidden">
+        <a class="btn primary block" id="setup-totp-link" href="#">Dodaj do Hasła / aplikacji 2FA</a>
+        <p class="tiny">Albo wpisz klucz ręcznie: <code id="setup-totp-secret"></code></p>
+      </div>
+
+      <h2>2. Hasło do panelu</h2>
+      <label class="field">Nowe hasło (min. 12 znaków)<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label class="field">Powtórz hasło<input name="password2" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label class="field">Kod 2FA z aplikacji<input name="totp" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
+
+      <h2>3. Klucze Alpaca (konto paper)</h2>
+      <p class="tiny">alpaca.markets → Paper Trading → API Keys → Generate. Klucz zaczyna się od „PK”. Możesz dodać później.</p>
+      <label class="field">API Key<input name="alpaca_key" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label class="field">Secret Key<input name="alpaca_secret" type="password" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label class="check"><input type="checkbox" name="notifications" checked> Powiadomienia na telefon (aplikacja ntfy)</label>
+
+      <button class="btn primary" type="submit">Zakończ konfigurację</button>
+      <p id="setup-error" class="bad small"></p>
+    </form>
+    <div id="setup-done" class="card login hidden">
+      <h1>Gotowe ✓</h1>
+      <p>Paper trading rusza automatycznie w najbliższej sesji (pon.–pt., 15:50 czasu polskiego).</p>
+      <div id="setup-ntfy" class="hidden">
+        <h2>Powiadomienia</h2>
+        <p class="small">Zainstaluj aplikację <b>ntfy</b> z App Store → „+” → wklej nazwę tematu:</p>
+        <p><code id="setup-ntfy-topic"></code></p>
+        <p class="tiny">Temat jest losowy i działa jak hasło — nie udostępniaj go.</p>
+      </div>
+      <button class="btn primary" id="setup-login-btn">Przejdź do logowania</button>
+    </div>
+  </div>
+
   <!-- Aplikacja -->
   <div id="app" class="hidden">
     <div id="mode-bar" class="mode-bar paper" role="status" aria-live="polite"><span class="dot"></span><span id="mode-text">—</span></div>
@@ -143,6 +183,15 @@
           <p id="halt-status" class="small"></p>
           <div class="row-flex"><input id="resume-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code">
             <button class="btn" id="resume-btn">Wznów handel</button><button class="btn" id="release-btn">Zwolnij kill switch</button></div>
+        </div>
+        <div class="card">
+          <h2>Klucze Alpaca (konto paper)</h2>
+          <p class="small muted">Wymiana kluczy, np. po ich odnowieniu w Alpaca. Akceptowane są tylko klucze paper („PK…”).</p>
+          <div class="grid g2">
+            <label class="field">API Key<input id="ak-key" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
+            <label class="field">Secret Key<input id="ak-secret" type="password" autocomplete="off"></label>
+          </div>
+          <div class="row-flex"><input id="ak-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="ak-btn">Zapisz klucze</button></div>
         </div>
         <div class="card"><div class="row-flex"><h2>Sesja</h2><span class="spacer"></span><button class="btn" id="logout-btn">Wyloguj</button></div></div>
       </section>

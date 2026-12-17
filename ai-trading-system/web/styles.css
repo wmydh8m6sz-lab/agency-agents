@@ -81,8 +81,8 @@ section.view > .card, section.view > .grid { margin-bottom: 16px; }
 .money .hero .value { font-size: clamp(22px, 2.3vw, 32px); }
 .stat .value .cur { font-size: .55em; font-weight: 500; color: var(--text-2); margin-left: .25em; letter-spacing: 0; }
 
-button.btn { font: inherit; font-size: 14px; font-weight: 500; border-radius: 999px; padding: 8px 16px; border: 0; cursor: pointer; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
-button.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button.btn, a.btn { font: inherit; font-size: 14px; font-weight: 500; border-radius: 999px; padding: 8px 16px; border: 0; cursor: pointer; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
+button.btn.primary, a.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 button.btn.danger { background: var(--bad); color: #fff; border-color: transparent; }
 button.btn:disabled { opacity: .45; cursor: not-allowed; }
 button.kill { font: inherit; font-weight: 700; font-size: 13px; letter-spacing: .03em; background: var(--bad); color: #fff; border: 0; border-radius: 999px; padding: 9px 16px; cursor: pointer; box-shadow: 0 2px 10px color-mix(in srgb, var(--bad) 40%, transparent); }
@@ -157,3 +157,11 @@ pre.json { white-space: pre-wrap; word-break: break-word; font-size: 12px; color
   button.kill .long { display: none; }
 }
 @media (min-width: 601px) { button.kill .short { display: none; } }
+
+/* Kreator pierwszego uruchomienia */
+.setup { width: min(440px, 100%); }
+.setup h2 { font-size: 17px; margin: 22px 0 8px; }
+.btn.block { display: block; text-align: center; text-decoration: none; margin: 10px 0 6px; }
+label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 8px 0 16px; }
+label.check input { width: auto; margin: 0; }
+#setup-done code, .setup code { word-break: break-all; user-select: all; }
