@@ -172,3 +172,28 @@ def test_panel_switch_overrides_env(env, s, monkeypatch):
     env.write_secret("ATS_LLM_SWITCH", "off")
     monkeypatch.setattr(env, "llm_enabled", True)
     assert not llm.available
+
+
+def test_expired_key_alerts_once_and_falls_back(env, s, monkeypatch):
+    import anthropic
+    import httpx
+
+    from trading.agents.llm import LLMUnavailable
+    from trading.notify import notifier
+
+    class Expired:
+        def __init__(self):
+            req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+            err = anthropic.AuthenticationError("expired", response=httpx.Response(401, request=req), body=None)
+            self.beta = SimpleNamespace(messages=SimpleNamespace(parse=lambda **kw: (_ for _ in ()).throw(err)))
+
+    monkeypatch.setattr(env, "llm_enabled", True)
+    sent = []
+    monkeypatch.setattr(notifier, "notify", lambda t, m, p="default": sent.append(t))
+    llm = LLM(env, s, client=Expired())
+    for _ in range(2):
+        try:
+            llm.run("technical-analyst", schemas.AnalystReport, {})
+        except LLMUnavailable:
+            pass
+    assert sent == ["AI: klucz Claude API nie działa"]

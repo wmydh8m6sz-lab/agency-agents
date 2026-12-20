@@ -117,6 +117,8 @@ class LLM:
         except anthropic.RateLimitError as e:
             raise LLMUnavailable("Limit zapytań API (429)") from e
         except anthropic.APIStatusError as e:
+            if e.status_code in (401, 403):
+                self._alert_key_problem(e.status_code)
             raise LLMUnavailable(f"Błąd API: HTTP {e.status_code}") from e
         except anthropic.APIConnectionError as e:
             raise LLMUnavailable("Brak połączenia z API") from e
@@ -129,6 +131,19 @@ class LLM:
         if out is None:
             raise LLMUnavailable(f"Niepoprawny format odpowiedzi ({agent})")
         return out
+
+    def _alert_key_problem(self, status: int) -> None:
+        """Klucz wygasł/unieważniony: jedno powiadomienie dziennie (system działa dalej na regułach)."""
+        from ..db import get_state, set_state
+        from ..notify.notifier import notify
+
+        today = utcnow().date().isoformat()
+        if get_state(self.s, "llm_key_alert").get("day") == today:
+            return
+        set_state(self.s, "llm_key_alert", {"day": today, "status": status})
+        notify("AI: klucz Claude API nie działa",
+               f"HTTP {status} — klucz wygasł lub został unieważniony. Decyzje podejmują reguły ilościowe. "
+               "Utwórz nowy klucz w Claude Console i zapisz go w panelu (Tryb pracy).", "high")
 
     def _record(self, agent: str, resp) -> None:
         u = resp.usage
