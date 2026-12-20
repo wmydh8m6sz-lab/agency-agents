@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..agents.llm import month_spend
 from ..audit.log import audit, verify_chain
+from ..brokers.base import describe_error
 from ..brokers.factory import make_broker, make_quotes
 from ..config import ROOT, TradingMode, get_settings
 from ..data.providers import StaticQuoteProvider
@@ -170,7 +171,7 @@ def portfolio(user: str = Depends(auth.current_user), s: Session = Depends(db)):
         broker = make_broker(st, s, broker_mode, quotes())
         snap = build_snapshot(s, broker)
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(503, f"Brak połączenia z brokerem: {type(e).__name__}") from e
+        raise HTTPException(503, f"Brak połączenia z brokerem: {describe_error(e)}") from e
     fx = _fx_pln(s, snap.currency)
     eq, cash, inv = float(snap.equity), float(snap.cash), float(snap.invested)
     first = s.execute(select(EquitySnapshot).where(EquitySnapshot.is_live == broker.is_live)
@@ -309,7 +310,7 @@ def risk(user: str = Depends(auth.current_user), s: Session = Depends(db)):
         util["risk_level"] = "niski" if worst < 0.5 else "umiarkowany" if worst < 0.8 else "wysoki"
         util["risk_score"] = worst
     except Exception as e:  # noqa: BLE001
-        util = {"error": f"Brak stanu rachunku: {type(e).__name__}", "risk_level": "nieznany"}
+        util = {"error": f"Brak stanu rachunku: {describe_error(e)}", "risk_level": "nieznany"}
     from ..risk.limits import HARD_PROHIBITIONS
 
     return {"active": limits.flat(), "ceilings": ceilings.flat(), "editable": editable_keys(limits),

@@ -77,3 +77,8 @@ class Broker(abc.ABC):
             return True
         except Exception:
             return False
+
+
+def describe_error(e: BaseException) -> str:
+    """Opis błędu do panelu: treść BrokerError (pisana przez nas, bez sekretów), dla innych tylko typ."""
+    return str(e)[:200] if isinstance(e, BrokerError) and str(e) else type(e).__name__

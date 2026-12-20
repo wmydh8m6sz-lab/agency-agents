@@ -27,6 +27,7 @@ from apscheduler.triggers.cron import CronTrigger
 from ..agents.pipeline import DecisionPipeline
 from ..audit.log import audit
 from ..audit.review import run_review
+from ..brokers.base import describe_error
 from ..brokers.factory import make_broker, make_quotes
 from ..config import Settings, TradingMode, get_settings
 from ..data.providers import AlpacaDataProvider, DataError
@@ -112,7 +113,7 @@ def job(name: str, halt_on_error: bool = False):
                     run.status, run.detail = "ERROR", traceback.format_exc()[-2000:]
                     notify(f"Błąd zadania {name}", f"{type(e).__name__}: {e}", "high")
                     if halt_on_error:
-                        rstate.halt_trading(s, "system:scheduler", f"Błąd monitoringu: {type(e).__name__}")
+                        rstate.halt_trading(s, "system:scheduler", f"Błąd monitoringu: {describe_error(e)}")
                 run.finished_at = utcnow()
                 s.add(run)
                 s.commit()
