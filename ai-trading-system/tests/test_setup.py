@@ -97,4 +97,4 @@ def test_reveal_ntfy_topic_requires_2fa(client, monkeypatch):
     r = client.post("/api/settings/notifications", headers=H, json={"totp": pyotp.TOTP(sec).at(int(time.time()) - 30)})
     assert r.status_code == 200 and r.json()["ntfy_url"] == created and r.json()["topic"].startswith("ats-")
     assert client.post("/api/settings/notifications/test", headers=H).json() == {"ok": True}
-    assert sent == [created]
+    assert sent == [created.rsplit("/", 1)[0]]

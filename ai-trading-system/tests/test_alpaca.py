@@ -16,6 +16,7 @@ class FakeAlpaca:
         self.orders: dict[str, dict] = {}
         self.posted: list[dict] = []
         self.cancel_after_polls = 1
+        self.config = {"no_shorting": False, "max_margin_multiplier": "4"}
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         assert str(req.url).startswith(PAPER_URL)
@@ -45,7 +46,14 @@ class FakeAlpaca:
                     o["status"] = "pending_cancel"
             return httpx.Response(204)
         if req.method == "PATCH" and p == "/v2/account/configurations":
-            return httpx.Response(200, json={**json.loads(req.content), "dtbp_check": "entry"})
+            self.config.update(json.loads(req.content))
+            return httpx.Response(200, json={**self.config, "dtbp_check": "entry"})
+        if req.method == "GET" and p == "/v2/account/configurations":
+            return httpx.Response(200, json=self.config)
+        if req.method == "GET" and p == "/v2/account":
+            return httpx.Response(200, json={"currency": "USD", "cash": "100000", "multiplier": "4", "status": "ACTIVE"})
+        if req.method == "GET" and p in ("/v2/positions", "/v2/orders"):
+            return httpx.Response(200, json=[])
         return httpx.Response(404, json={})
 
 
@@ -105,3 +113,9 @@ def test_cancel_unconfirmed_is_uncertain():
 def test_harden_account():
     cfg = broker(FakeAlpaca()).harden_account()
     assert cfg["no_shorting"] is True and cfg["max_margin_multiplier"] == "1"
+
+
+def test_margin_classification_is_hardened_not_treated_as_leverage():
+    fake = FakeAlpaca()
+    acct = broker(fake).get_account()
+    assert acct.margin_enabled is False and fake.config["max_margin_multiplier"] == "1"

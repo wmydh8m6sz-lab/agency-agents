@@ -25,10 +25,11 @@ def notify(title: str, message: str, priority: str = "default") -> None:
     st = get_settings()
     ntfy_url = st.ntfy_url or st.secret("ATS_NTFY_URL")  # adres z kreatora panelu (czytany na bieżąco)
     if ntfy_url:
+        # Publikacja JSON (pełne UTF-8 w tytule, np. polskie znaki): POST na serwer z polem "topic".
+        base, _, topic = ntfy_url.rstrip("/").rpartition("/")
         try:
-            httpx.post(ntfy_url, content=message.encode(), timeout=5,
-                       headers={"Title": title.encode("ascii", "replace").decode(),
-                                "Priority": {"high": "5", "default": "3", "low": "2"}.get(priority, "3")})
+            httpx.post(base, timeout=5, json={"topic": topic, "title": title, "message": message,
+                                              "priority": {"high": 5, "default": 3, "low": 2}.get(priority, 3)})
         except httpx.HTTPError as e:
             log.error("ntfy: %s", type(e).__name__)
     token = st.secret("TELEGRAM_BOT_TOKEN")

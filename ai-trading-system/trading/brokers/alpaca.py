@@ -71,6 +71,20 @@ class AlpacaBroker(Broker):
             raise BrokerError(f"Nie udało się zabezpieczyć konfiguracji rachunku: HTTP {r.status_code}")
         return r.json()
 
+    def _margin_enabled(self, acct: dict) -> bool:
+        """Konto paper Alpaca ma klasyfikację marżową (multiplier 2/4) nawet po wyłączeniu dźwigni;
+        decyduje ustawienie max_margin_multiplier=1. Gdy go brak — ustawiamy je (tylko zaostrza)."""
+        if str(acct.get("multiplier", "1")) == "1":
+            return False
+        r = self._req("GET", "/v2/account/configurations")
+        cfg = r.json() if r.status_code == 200 else {}
+        if str(cfg.get("max_margin_multiplier")) != "1":
+            try:
+                cfg = self.harden_account()
+            except BrokerError:
+                return True
+        return str(cfg.get("max_margin_multiplier")) != "1"
+
     def get_account(self) -> BrokerAccount:
         a = self._req("GET", "/v2/account")
         if a.status_code != 200:
@@ -93,7 +107,7 @@ class AlpacaBroker(Broker):
             positions=positions,
             open_orders=[{"client_order_id": o["client_order_id"], "symbol": o["symbol"],
                           "side": o["side"].upper(), "qty": o["qty"], "type": o["type"]} for o in orders],
-            margin_enabled=str(acct.get("multiplier", "1")) != "1",
+            margin_enabled=self._margin_enabled(acct),
             raw={"status": acct.get("status"), "pattern_day_trader": acct.get("pattern_day_trader")},
         )
 
