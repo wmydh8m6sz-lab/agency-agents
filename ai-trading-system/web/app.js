@@ -160,6 +160,7 @@ async function loadStatus() {
   $("#mandate-status").innerHTML = s.mandate.valid ? `<span class="pill good">Mandat ważny</span>` : `<span class="pill">${esc(s.mandate.reason)}</span>`;
   $("#halt-status").textContent = `Kill switch: ${s.kill_switch ? "AKTYWNY" : "nieaktywny"} · Wstrzymanie automatyczne: ${s.halt?.active ? "TAK — " + s.halt.reason : "nie"}`;
   $("#s-llm").textContent = money(s.llm.month_usd, "USD");
+  llmState(s.llm);
   $("#s-llm-sub").textContent = `budżet ${money(s.llm.budget_usd, "USD", 0)} · ${s.llm.enabled ? s.llm.model : "AI wyłączone — tryb ilościowy"}`;
 }
 
@@ -391,6 +392,23 @@ $("#ak-btn").onclick = async () => {
   $("#ak-secret").value = ""; $("#ak-totp").value = "";
 };
 
+function llmState(l) {
+  const el = $("#llm-state"); if (!el || !l) return;
+  el.textContent = l.enabled ? `AI włączone · ${l.model} · ${money(l.month_usd, "USD")} z ${money(l.budget_usd, "USD", 0)} w tym miesiącu`
+    : l.has_key ? "AI wyłączone — decyzje podejmują reguły ilościowe" : "Brak klucza — decyzje podejmują reguły ilościowe";
+}
+$("#llm-btn").onclick = async () => {
+  try { const r = await post("/api/settings/llm-key", { api_key: $("#llm-key").value, totp: $("#llm-totp").value }); toast(`Zapisano klucz · AI włączone (${r.model})`); await loadStatus(); }
+  catch (e) { toast(e.message); }
+  $("#llm-key").value = ""; $("#llm-totp").value = "";
+};
+$("#llm-on").onclick = async () => {
+  try { await post("/api/settings/llm-switch", { on: true, totp: $("#llm-totp").value }); toast("AI włączone"); await loadStatus(); } catch (e) { toast(e.message); }
+  $("#llm-totp").value = "";
+};
+$("#llm-off").onclick = async () => {
+  try { await post("/api/settings/llm-switch", { on: false }); toast("AI wyłączone"); await loadStatus(); } catch (e) { toast(e.message); }
+};
 $("#nt-btn").onclick = async () => {
   try {
     const r = await post("/api/settings/notifications", { totp: $("#nt-totp").value });

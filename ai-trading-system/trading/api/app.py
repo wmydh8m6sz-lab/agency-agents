@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..agents.llm import month_spend
+from ..agents.llm import LLM, month_spend
 from ..audit.log import audit, verify_chain
 from ..brokers.base import describe_error
 from ..brokers.factory import make_broker, make_quotes
@@ -140,7 +140,8 @@ def status(user: str = Depends(auth.current_user), s: Session = Depends(db)):
         "kill_switch": rstate.kill_switch_active(s, st), "halt": rstate.halt_state(s),
         "heartbeat": get_state(s, "heartbeat").get("at"),
         "mandate": {"valid": ok, "reason": why}, "user": user,
-        "llm": {"enabled": st.llm_enabled, "model": st.llm_model, "month_usd": round(month_spend(s), 2),
+        "llm": {"enabled": LLM(st, s).available, "switch": LLM(st, s).enabled,
+                "has_key": bool(st.secret("ANTHROPIC_API_KEY")), "model": st.llm_model, "month_usd": round(month_spend(s), 2),
                 "budget_usd": st.llm_monthly_budget_usd},
         "base_currency": st.base_currency, "report_currency": st.report_currency,
         "confirmation_phrase": rstate.LIVE_CONFIRMATION_PHRASE,

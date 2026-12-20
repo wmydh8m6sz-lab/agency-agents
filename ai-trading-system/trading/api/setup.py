@@ -162,3 +162,61 @@ def test_notification(user: str = Depends(auth.current_user)):
 
     notify("ATS: test powiadomień", "Powiadomienia działają. Tak będą wyglądać informacje o zleceniach [PAPER].")
     return {"ok": True}
+
+
+class LLMKeyIn(BaseModel):
+    api_key: str
+    totp: str
+
+
+def _check_anthropic_key(key: str) -> None:
+    """Weryfikacja klucza bez kosztów: odczyt informacji o modelu (nie zużywa tokenów)."""
+    import anthropic
+
+    st = get_settings()
+    try:
+        anthropic.Anthropic(api_key=key, max_retries=1, timeout=20).models.retrieve(st.llm_model)
+    except anthropic.AuthenticationError as e:
+        raise HTTPException(400, "Klucz Claude API jest nieprawidłowy (sprawdź, czy skopiowano całość).") from e
+    except anthropic.PermissionDeniedError as e:
+        raise HTTPException(400, f"Klucz nie ma dostępu do modelu {st.llm_model}.") from e
+    except anthropic.NotFoundError as e:
+        raise HTTPException(400, f"Model {st.llm_model} jest niedostępny dla tego konta.") from e
+    except anthropic.APIError as e:
+        raise HTTPException(502, "Nie udało się połączyć z Claude API — spróbuj ponownie za chwilę.") from e
+
+
+@router.post("/api/settings/llm-key")
+def set_llm_key(body: LLMKeyIn, user: str = Depends(auth.current_user), s: Session = Depends(db)):
+    """Zapis klucza Claude API (2FA) i włączenie AI. Klucz nie trafia do logów ani audytu."""
+    if not auth.verify_totp(body.totp):
+        raise HTTPException(403, "Nieprawidłowy kod 2FA")
+    key = body.api_key.strip()
+    if not key.startswith("sk-ant-") or len(key) < 40:
+        raise HTTPException(400, "To nie wygląda na klucz Claude API (zaczyna się od „sk-ant-”).")
+    _check_anthropic_key(key)
+    st = get_settings()
+    st.write_secret("ANTHROPIC_API_KEY", key)
+    st.write_secret("ATS_LLM_SWITCH", "on")
+    audit(s, user, "LLM_KEY_UPDATED", {"model": st.llm_model, "switch": "on"})
+    s.commit()
+    return {"ok": True, "model": st.llm_model}
+
+
+class SwitchIn(BaseModel):
+    on: bool
+    totp: str = ""
+
+
+@router.post("/api/settings/llm-switch")
+def llm_switch(body: SwitchIn, user: str = Depends(auth.current_user), s: Session = Depends(db)):
+    """Wyłączenie AI: bez 2FA (zawsze bezpieczne). Włączenie: wymaga 2FA (koszty)."""
+    if body.on and not auth.verify_totp(body.totp):
+        raise HTTPException(403, "Nieprawidłowy kod 2FA")
+    st = get_settings()
+    if body.on and not st.secret("ANTHROPIC_API_KEY"):
+        raise HTTPException(400, "Najpierw zapisz klucz Claude API.")
+    st.write_secret("ATS_LLM_SWITCH", "on" if body.on else "off")
+    audit(s, user, "LLM_SWITCH", {"on": body.on})
+    s.commit()
+    return {"ok": True, "on": body.on}

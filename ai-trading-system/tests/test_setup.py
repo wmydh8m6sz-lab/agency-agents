@@ -98,3 +98,30 @@ def test_reveal_ntfy_topic_requires_2fa(client, monkeypatch):
     assert r.status_code == 200 and r.json()["ntfy_url"] == created and r.json()["topic"].startswith("ats-")
     assert client.post("/api/settings/notifications/test", headers=H).json() == {"ok": True}
     assert sent == [created.rsplit("/", 1)[0]]
+
+
+def test_llm_key_requires_2fa_valid_format_and_check(client, monkeypatch):
+    import time
+
+    from trading.api import setup as setup_mod
+    from trading.config import get_settings
+
+    checked = []
+    monkeypatch.setattr(setup_mod, "_check_anthropic_key", lambda k: checked.append(k))
+    sec, _ = _setup(client)
+    client.post("/api/login", json={"username": "admin", "password": "bardzo-dlugie-haslo",
+                                    "totp": pyotp.TOTP(sec).at(int(time.time()) + 30)})
+    key = "sk-ant-api03-" + "x" * 40
+    assert client.post("/api/settings/llm-key", headers=H, json={"api_key": key, "totp": "000000"}).status_code == 403
+    r = client.post("/api/settings/llm-key", headers=H,
+                    json={"api_key": "nie-klucz", "totp": pyotp.TOTP(sec).at(int(time.time()) - 30)})
+    assert r.status_code == 400 and not checked
+    r = client.post("/api/settings/llm-key", headers=H, json={"api_key": key, "totp": pyotp.TOTP(sec).now()})
+    assert r.status_code == 200 and checked == [key]
+    st = get_settings()
+    assert st.secret("ANTHROPIC_API_KEY") == key and st.secret("ATS_LLM_SWITCH") == "on"
+    assert client.get("/api/status").json()["llm"]["switch"] is True
+    # Wyłączenie bez 2FA (zawsze bezpieczne); w audycie brak klucza.
+    assert client.post("/api/settings/llm-switch", headers=H, json={"on": False}).status_code == 200
+    assert st.secret("ATS_LLM_SWITCH") == "off"
+    assert key not in str(client.get("/api/audit").json())

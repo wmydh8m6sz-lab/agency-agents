@@ -210,7 +210,17 @@ def daily_report(s, st):
 @job("weekly_report")
 def weekly_report(s, st):
     rep = run_review(s, st, 7)
-    notify("Podsumowanie tygodnia", rep.summary[:900])
+    from ..audit.review import ai_vs_quant, ai_vs_quant_text
+
+    _, q, _ = _ctx(s, st)
+
+    def price_now(sym):
+        qt = q.get_quote(sym)
+        return float(qt.price) if qt else None
+
+    cmp = ai_vs_quant(s, utcnow() - dt.timedelta(days=28), price_now)
+    audit(s, "system:review", "AI_VS_QUANT", cmp)
+    notify("Podsumowanie tygodnia", rep.summary[:700] + "\n" + ai_vs_quant_text(cmp)[:300])
 
 
 @job("monthly_report")

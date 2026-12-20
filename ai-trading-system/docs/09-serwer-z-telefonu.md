@@ -84,7 +84,8 @@ Pułapki zauważone przy pierwszej instalacji:
 
 Kreator działa tylko raz. Po zakończeniu nie da się go ponownie użyć, więc nikt nie może nadpisać Twojego hasła.
 Klucze Alpaca wymienisz później w zakładce **Tryb pracy** (wymaga kodu 2FA).
-Tam też jest karta **Powiadomienia (ntfy)**: pokazuje temat po podaniu kodu 2FA i wysyła powiadomienie testowe.
+Tam też jest karta **Sztuczna inteligencja (Claude API)**: zapis klucza (2FA, sprawdzany bez kosztów), włączanie i wyłączanie AI.
+Oraz karta **Powiadomienia (ntfy)**: pokazuje temat po podaniu kodu 2FA i wysyła powiadomienie testowe.
 
 ## Codzienna obsługa z telefonu
 

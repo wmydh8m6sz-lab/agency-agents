@@ -89,3 +89,44 @@ def run_review(s: Session, settings: Settings, period_days: int, actor: str = "a
     audit(s, actor, "AUDIT_REVIEW", {"period_days": period_days, **report.model_dump()})
     s.commit()
     return report
+
+
+def ai_vs_quant(s: Session, since: dt.datetime, price_now=None) -> dict:
+    """Porównanie decyzji AI z decyzjami „w cieniu” samych reguł ilościowych.
+
+    price_now(symbol) -> float | None: bieżąca cena do policzenia hipotetycznego wyniku
+    od momentu decyzji (bez kosztów; miara kierunkowa, nie wynik portfela).
+    """
+    props = s.execute(select(Proposal).where(Proposal.created_at >= since)).scalars().all()
+    rows = []
+    for p in props:
+        sh = (p.opinions or {}).get("shadow_quant")
+        if not sh:
+            continue
+        ai = (p.opinions.get("cio") or {}).get("action", p.action)
+        ref = sh.get("ref_price")
+        now = price_now(p.symbol) if price_now else None
+        ret = (now / ref - 1) if (now and ref) else None
+        rows.append({"symbol": p.symbol, "ai": ai, "quant": sh.get("action"), "ret": ret})
+
+    def avg(xs):
+        xs = [x for x in xs if x is not None]
+        return round(sum(xs) / len(xs), 4) if xs else None
+
+    ai_only = [r for r in rows if r["ai"] == "BUY" and r["quant"] != "BUY"]
+    q_only = [r for r in rows if r["quant"] == "BUY" and r["ai"] != "BUY"]
+    return {
+        "decisions": len(rows),
+        "agree": sum(r["ai"] == r["quant"] for r in rows),
+        "ai_only_buys": [r["symbol"] for r in ai_only], "ai_only_avg_return": avg([r["ret"] for r in ai_only]),
+        "quant_only_buys": [r["symbol"] for r in q_only], "quant_only_avg_return": avg([r["ret"] for r in q_only]),
+    }
+
+
+def ai_vs_quant_text(c: dict) -> str:
+    if not c["decisions"]:
+        return "AI vs reguły: brak decyzji AI w okresie."
+    pct = lambda x: "—" if x is None else f"{x:+.1%}"  # noqa: E731
+    return (f"AI vs reguły: {c['decisions']} decyzji, zgodnych {c['agree']}. "
+            f"Tylko AI kupiło: {', '.join(c['ai_only_buys']) or '—'} (średnio {pct(c['ai_only_avg_return'])}). "
+            f"Tylko reguły kupiłyby: {', '.join(c['quant_only_buys']) or '—'} (średnio {pct(c['quant_only_avg_return'])}).")

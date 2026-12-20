@@ -195,6 +195,14 @@
           <div class="row-flex"><input id="ak-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="ak-btn">Zapisz klucze</button></div>
         </div>
         <div class="card">
+          <h2>Sztuczna inteligencja (Claude API)</h2>
+          <p class="small muted" id="llm-state">—</p>
+          <p class="small muted">Klucz z platform.claude.com → API Keys (zaczyna się od „sk-ant-”). Serwer sprawdza go bez kosztów przed zapisem. AI tylko proponuje — limity ryzyka egzekwuje kod.</p>
+          <label class="field">Klucz API<input id="llm-key" class="secret" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true"></label>
+          <div class="row-flex"><input id="llm-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="llm-btn">Zapisz klucz i włącz AI</button></div>
+          <div class="row-flex"><button class="btn" id="llm-on">Włącz AI (kod 2FA powyżej)</button><button class="btn" id="llm-off">Wyłącz AI</button></div>
+        </div>
+        <div class="card">
           <h2>Powiadomienia (ntfy)</h2>
           <p class="small muted">W aplikacji ntfy (autor: Philipp Heckel) dotknij „+” i wklej nazwę tematu. Temat działa jak hasło — nie udostępniaj go.</p>
           <div class="row-flex"><input id="nt-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="nt-btn">Pokaż temat</button></div>

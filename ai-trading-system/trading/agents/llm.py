@@ -67,8 +67,14 @@ class LLM:
         self._client = client
 
     @property
+    def enabled(self) -> bool:
+        """Przełącznik z panelu (sekret ATS_LLM_SWITCH = on/off) ma pierwszeństwo przed ATS_LLM_ENABLED."""
+        sw = (self.settings.secret("ATS_LLM_SWITCH") or "").strip().lower()
+        return sw == "on" if sw in ("on", "off") else self.settings.llm_enabled
+
+    @property
     def available(self) -> bool:
-        if not self.settings.llm_enabled:
+        if not self.enabled:
             return False
         if self._client is not None:
             return True

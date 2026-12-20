@@ -133,6 +133,13 @@ def test_pipeline_llm_mode(env, s, monkeypatch):
     assert news_call, "wiadomości muszą trafiać w bloku <untrusted_data>"
     assert all(c["system"][0]["cache_control"] == {"type": "ephemeral"} for c in fc.calls)
     assert s.query(LLMUsage).count() == len(fc.calls)
+    sh = prop.opinions["shadow_quant"]
+    assert sh["action"] in ("BUY", "SELL", "HOLD") and sh["ref_price"] > 0
+    import datetime as _dt
+
+    from trading.audit.review import ai_vs_quant
+    cmp = ai_vs_quant(s, _dt.datetime(2000, 1, 1, tzinfo=_dt.UTC), lambda sym: sh["ref_price"] * 1.1)
+    assert cmp["decisions"] == 1
     if prop.action == "BUY":
         # portfolio manager size_multiplier=0.5 → ilość zmniejszona
         assert prop.quantity > 0
@@ -154,3 +161,14 @@ def test_uptrend_buys_with_protection_in_paper(env, s):
     acct = b.get_account()
     assert acct.positions["MSFT"].quantity == prop.quantity
     assert any(o["type"] == "stop" for o in acct.open_orders)
+
+
+def test_panel_switch_overrides_env(env, s, monkeypatch):
+    monkeypatch.setattr(env, "llm_enabled", False)
+    llm = LLM(env, s, client=FakeClient())
+    assert not llm.available
+    env.write_secret("ATS_LLM_SWITCH", "on")
+    assert llm.available
+    env.write_secret("ATS_LLM_SWITCH", "off")
+    monkeypatch.setattr(env, "llm_enabled", True)
+    assert not llm.available

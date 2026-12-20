@@ -73,6 +73,10 @@ class DecisionPipeline:
         except LLMUnavailable as e:
             log.info("%s: tryb ilościowy (%s)", agent, e)
             return fallback(), "quant"
+        except Exception as e:  # noqa: BLE001 — nieoczekiwany błąd AI nie może zatrzymać procesu decyzyjnego
+            log.error("%s: nieoczekiwany błąd LLM (%s) — tryb ilościowy", agent, type(e).__name__)
+            audit(self.s, "system:llm", "LLM_ERROR", {"agent": agent, "error": type(e).__name__})
+            return fallback(), "quant"
 
     def macro_report(self, as_of: dt.date) -> MacroReport:
         key = f"macro_{as_of.isoformat()}"
@@ -214,6 +218,18 @@ class DecisionPipeline:
                                      "position": {"held": bool(held), "qty": str(held.quantity) if held else "0"},
                                      "proposed_action": side.value, "mode": mode.value},
                                     cio_fallback, effort="medium")
+        if cio_mode == "llm":
+            # Decyzja „w cieniu”: co zrobiłyby same reguły ilościowe (bez żadnego wkładu LLM).
+            raw_macro = get_state(s, f"macro_raw_{as_of.isoformat()}")
+            q_macro = quant.macro(raw_macro).stance if raw_macro else 0.0
+            q_fund = quant.fundamental(fund).stance
+            q_veto = quant.risk(engine_ok, qb, qr).veto or not engine_ok
+            q = quant.cio(qscore * 0.6 + q_fund * 0.4 if fund.get("available") else qscore,
+                          held is not None, q_veto, q_macro)
+            prop.opinions = {**(prop.opinions or {}), "shadow_quant": {
+                "action": q.action, "confidence": q.confidence, "rationale": q.rationale, "ref_price": float(px)}}
+            audit(s, "system:shadow", "SHADOW_QUANT_DECISION", {"proposal_id": prop.id, "symbol": symbol,
+                                                                "action": q.action, "ref_price": float(px)})
         # Twarde reguły nad decyzją modelu:
         if risk_veto and cio.action == "BUY":
             cio.action, cio.rationale = "HOLD", cio.rationale + " [Zablokowane: weto Risk Managera / silnika ryzyka]"
@@ -236,10 +252,11 @@ class DecisionPipeline:
         prop.confidence = cio.confidence
         prop.rationale = cio.rationale
         prop.opinions = {
+            **({"shadow_quant": prop.opinions["shadow_quant"]} if (prop.opinions or {}).get("shadow_quant") else {}),
             "analysts": {k: v.model_dump() for k, v in reports.items()}, "analyst_modes": modes,
             "macro": macro.model_dump(), "bull": bull.model_dump(), "bear": bear.model_dump(),
             "risk_manager": risk.model_dump(), "portfolio_manager": pm.model_dump(), "cio": cio.model_dump(),
-            "cio_mode": cio_mode, "indicators": ind, "quant_score": qscore,
+            "cio_mode": cio_mode, "indicators": ind, "quant_score": qscore, "ref_price": float(px),
         }
         prop.risk_decision = engine.to_dict() if engine else {}
         audit(s, "agent:cio", "CIO_DECISION", {"proposal_id": prop.id, **cio.model_dump()})
