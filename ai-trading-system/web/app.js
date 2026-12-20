@@ -391,6 +391,21 @@ $("#ak-btn").onclick = async () => {
   $("#ak-secret").value = ""; $("#ak-totp").value = "";
 };
 
+$("#nt-btn").onclick = async () => {
+  try {
+    const r = await post("/api/settings/notifications", { totp: $("#nt-totp").value });
+    $("#nt-topic").textContent = r.topic; $("#nt-out").classList.remove("hidden");
+  } catch (e) { toast(e.message); }
+  $("#nt-totp").value = "";
+};
+$("#nt-copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#nt-topic").textContent); toast("Skopiowano temat"); }
+  catch { toast("Przytrzymaj nazwę tematu, aby ją skopiować"); }
+};
+$("#nt-test").onclick = async () => {
+  try { await post("/api/settings/notifications/test"); toast("Wysłano powiadomienie testowe"); } catch (e) { toast(e.message); }
+};
+
 async function boot() {
   initTheme();
   const st = await fetch("/api/setup/status").then((r) => r.json()).catch(() => ({ needed: false }));

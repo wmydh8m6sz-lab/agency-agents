@@ -194,6 +194,15 @@
           </div>
           <div class="row-flex"><input id="ak-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="ak-btn">Zapisz klucze</button></div>
         </div>
+        <div class="card">
+          <h2>Powiadomienia (ntfy)</h2>
+          <p class="small muted">W aplikacji ntfy (autor: Philipp Heckel) dotknij „+” i wklej nazwę tematu. Temat działa jak hasło — nie udostępniaj go.</p>
+          <div class="row-flex"><input id="nt-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="nt-btn">Pokaż temat</button></div>
+          <div id="nt-out" class="hidden">
+            <p><code id="nt-topic"></code></p>
+            <div class="row-flex"><button class="btn" id="nt-copy">Kopiuj</button><button class="btn" id="nt-test">Wyślij test</button></div>
+          </div>
+        </div>
         <div class="card"><div class="row-flex"><h2>Sesja</h2><span class="spacer"></span><button class="btn" id="logout-btn">Wyloguj</button></div></div>
       </section>
 

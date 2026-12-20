@@ -80,3 +80,21 @@ def test_key_rotation_requires_2fa(client):
     code = pyotp.TOTP(sec).at(int(time.time()) - 30)
     r = client.post("/api/settings/alpaca-keys", headers=H, json={"alpaca_key": "PKNEWKEY1234567890", "alpaca_secret": SK, "totp": code})
     assert r.status_code == 200
+
+
+
+def test_reveal_ntfy_topic_requires_2fa(client, monkeypatch):
+    import time
+
+    import httpx
+    sent = []
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: sent.append(url))
+    sec, r = _setup(client)
+    created = r.json()["ntfy_url"]
+    client.post("/api/login", json={"username": "admin", "password": "bardzo-dlugie-haslo",
+                                    "totp": pyotp.TOTP(sec).at(int(time.time()) + 30)})
+    assert client.post("/api/settings/notifications", headers=H, json={"totp": "000000"}).status_code == 403
+    r = client.post("/api/settings/notifications", headers=H, json={"totp": pyotp.TOTP(sec).at(int(time.time()) - 30)})
+    assert r.status_code == 200 and r.json()["ntfy_url"] == created and r.json()["topic"].startswith("ats-")
+    assert client.post("/api/settings/notifications/test", headers=H).json() == {"ok": True}
+    assert sent == [created]

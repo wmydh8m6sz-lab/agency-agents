@@ -134,3 +134,31 @@ def set_alpaca_keys(body: AlpacaKeysIn, user: str = Depends(auth.current_user), 
     audit(s, user, "ALPACA_KEYS_UPDATED", {"key_prefix": key[:4]})
     s.commit()
     return {"ok": True}
+
+
+class TotpIn(BaseModel):
+    totp: str
+
+
+@router.post("/api/settings/notifications")
+def reveal_notifications(body: TotpIn, user: str = Depends(auth.current_user), s: Session = Depends(db)):
+    """Pokazuje temat ntfy (np. gdy nie zapisano go w kreatorze); tworzy go, jeśli go nie ma. Wymaga 2FA."""
+    if not auth.verify_totp(body.totp):
+        raise HTTPException(403, "Nieprawidłowy kod 2FA")
+    st = get_settings()
+    url = st.ntfy_url or st.secret("ATS_NTFY_URL")
+    created = not url
+    if created:
+        url = f"https://ntfy.sh/ats-{pysecrets.token_urlsafe(18)}"
+        st.write_secret("ATS_NTFY_URL", url)
+    audit(s, user, "NTFY_TOPIC_REVEALED", {"created": created})
+    s.commit()
+    return {"ntfy_url": url, "topic": url.rsplit("/", 1)[-1]}
+
+
+@router.post("/api/settings/notifications/test")
+def test_notification(user: str = Depends(auth.current_user)):
+    from ..notify.notifier import notify
+
+    notify("ATS: test powiadomień", "Powiadomienia działają. Tak będą wyglądać informacje o zleceniach [PAPER].")
+    return {"ok": True}
