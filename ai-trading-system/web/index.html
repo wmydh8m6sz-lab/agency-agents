@@ -16,7 +16,7 @@
     <form id="login-form" class="card login" autocomplete="on">
       <h1>Panel inwestycyjny</h1>
       <p class="muted small">Logowanie wymaga hasła i kodu z aplikacji uwierzytelniającej (2FA).</p>
-      <label class="field">Użytkownik<input name="username" autocomplete="username" required></label>
+      <label class="field">Użytkownik<input name="username" value="admin" autocomplete="username" autocapitalize="off" required></label>
       <label class="field">Hasło<input name="password" type="password" autocomplete="current-password" required></label>
       <label class="field">Kod 2FA<input name="totp" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
       <button class="btn primary" type="submit">Zaloguj</button>
@@ -45,7 +45,7 @@
       <h2>3. Klucze Alpaca (konto paper)</h2>
       <p class="tiny">alpaca.markets → Paper Trading → API Keys → Generate. Klucz zaczyna się od „PK”. Możesz dodać później.</p>
       <label class="field">API Key<input name="alpaca_key" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-      <label class="field">Secret Key<input name="alpaca_secret" type="password" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label class="field">Secret Key<input name="alpaca_secret" class="secret" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true"></label>
       <label class="check"><input type="checkbox" name="notifications" checked> Powiadomienia na telefon (aplikacja ntfy)</label>
 
       <button class="btn primary" type="submit">Zakończ konfigurację</button>
@@ -53,6 +53,7 @@
     </form>
     <div id="setup-done" class="card login hidden">
       <h1>Gotowe ✓</h1>
+      <p>Logujesz się jako <b>admin</b>, hasłem z kroku 2 i kodem 2FA.</p>
       <p>Paper trading rusza automatycznie w najbliższej sesji (pon.–pt., 15:50 czasu polskiego).</p>
       <div id="setup-ntfy" class="hidden">
         <h2>Powiadomienia</h2>
@@ -189,7 +190,7 @@
           <p class="small muted">Wymiana kluczy, np. po ich odnowieniu w Alpaca. Akceptowane są tylko klucze paper („PK…”).</p>
           <div class="grid g2">
             <label class="field">API Key<input id="ak-key" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
-            <label class="field">Secret Key<input id="ak-secret" type="password" autocomplete="off"></label>
+            <label class="field">Secret Key<input id="ak-secret" class="secret" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true"></label>
           </div>
           <div class="row-flex"><input id="ak-totp" placeholder="Kod 2FA" inputmode="numeric" autocomplete="one-time-code"><button class="btn" id="ak-btn">Zapisz klucze</button></div>
         </div>

@@ -165,3 +165,6 @@ pre.json { white-space: pre-wrap; word-break: break-word; font-size: 12px; color
 label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 8px 0 16px; }
 label.check input { width: auto; margin: 0; }
 #setup-done code, .setup code { word-break: break-all; user-select: all; }
+
+/* Pole sekretu bez type=password: Safari nie podsuwa tu hasła panelu */
+input.secret { -webkit-text-security: disc; text-security: disc; font-family: ui-monospace, monospace; }
