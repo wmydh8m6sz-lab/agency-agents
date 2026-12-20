@@ -74,10 +74,17 @@ Jeśli strona się nie otwiera:
 3. Wklej **API Key** i **Secret Key** z Alpaca (karta z kroku 1).
 4. Zostaw zaznaczone powiadomienia → **Zakończ konfigurację**.
 5. Zainstaluj **ntfy** z App Store → „+” → wklej pokazaną nazwę tematu.
-6. **Przejdź do logowania** i zaloguj się hasłem oraz kodem z aplikacji Hasła.
+6. **Przejdź do logowania**: użytkownik **admin**, hasło i kod z aplikacji Hasła.
+
+Pułapki zauważone przy pierwszej instalacji:
+- Safari potrafi wpisać hasło panelu w pole Secret Key albo podstawić użytkownika `ats`. Sprawdź pola przed wysłaniem.
+- Każde „Utwórz nowy klucz 2FA” unieważnia kod zapisany wcześniej w aplikacji Hasła.
+- Klucze Alpaca muszą pochodzić z jednego generowania: API Key zaczyna się od **PK**, a Secret to dłuższy, mieszany ciąg.
+- Jeśli wcześniej brakowało kluczy, po ich zapisaniu trzeba zdjąć blokadę: **Tryb pracy → Kod 2FA → Wznów handel**.
 
 Kreator działa tylko raz. Po zakończeniu nie da się go ponownie użyć, więc nikt nie może nadpisać Twojego hasła.
 Klucze Alpaca wymienisz później w zakładce **Tryb pracy** (wymaga kodu 2FA).
+Tam też jest karta **Powiadomienia (ntfy)**: pokazuje temat po podaniu kodu 2FA i wysyła powiadomienie testowe.
 
 ## Codzienna obsługa z telefonu
 
@@ -86,6 +93,20 @@ Klucze Alpaca wymienisz później w zakładce **Tryb pracy** (wymaga kodu 2FA).
 - **STOP**: czerwony przycisk w panelu natychmiast blokuje nowe zlecenia.
 - **Awaria**: alarm „Harmonogram nie odpowiada” albo brak raportu po sesji (22:20) w dzień roboczy → Hetzner Console → serwer `ats` → **Power cycle (Reset)**.
   Po restarcie system sam wykona rekonsyliację zleceń, a przy niepewnym stanie wstrzyma handel.
+
+## Aktualizacja serwera z telefonu
+
+1. Zainstaluj **Termius** (App Store). Dodaj host: adres IP urządzenia `ats` z aplikacji Tailscale, użytkownik `root`, bez hasła.
+   Logowanie zapewnia Tailscale SSH (przy włączonym VPN).
+2. Przy pierwszym połączeniu system każe zmienić hasło startowe z maila Hetznera.
+   Nowe hasło zapisz w aplikacji Hasła: przydaje się tylko w konsoli awaryjnej Hetznera.
+3. Wklejaj przez przytrzymanie palca na terminalu → **Paste** (przycisk „Paste” przy polu AI wkleja w złe miejsce).
+4. Uruchom:
+   ```
+   bash /opt/agency-agents/ai-trading-system/deploy/update.sh
+   ```
+   Po 1–5 minutach pojawi się tabela usług ze statusem `Up`. Dane i sekrety zostają.
+   Sprawdzenie wersji: `git -C /opt/agency-agents log --oneline -1`.
 
 ## Bezpieczeństwo tej konfiguracji
 
