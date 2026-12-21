@@ -42,6 +42,7 @@ class Alerts:
     def __init__(self) -> None:
         self.last: dict[str, dt.datetime] = {}
         self.started = utcnow()
+        self.api_failures = 0
 
     def fire(self, key: str, title: str, msg: str) -> None:
         now = utcnow()
@@ -80,9 +81,17 @@ def check_once(alerts: Alerts) -> None:
     try:
         r = httpx.get(API, timeout=10)
         r.raise_for_status()
+        alerts.api_failures = 0
         alerts.clear("api", "Panel/API dostępne")
     except Exception as e:  # noqa: BLE001
-        alerts.fire("api", "Panel/API niedostępne", type(e).__name__)
+        # Po restarcie (np. aktualizacja) API startuje kilkanaście sekund — alarm dopiero po
+        # dwóch nieudanych sprawdzeniach z rzędu i nie w okresie rozruchu.
+        alerts.api_failures += 1
+        in_grace = utcnow() - alerts.started < dt.timedelta(minutes=2)
+        if alerts.api_failures >= 2 and not in_grace:
+            alerts.fire("api", "Panel/API niedostępne", type(e).__name__)
+        else:
+            log.info("API nie odpowiada (%s), próba %d — czekam", type(e).__name__, alerts.api_failures)
 
 
 def main() -> None:
