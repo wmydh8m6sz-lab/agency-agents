@@ -125,3 +125,20 @@ def test_llm_key_requires_2fa_valid_format_and_check(client, monkeypatch):
     assert client.post("/api/settings/llm-switch", headers=H, json={"on": False}).status_code == 200
     assert st.secret("ATS_LLM_SWITCH") == "off"
     assert key not in str(client.get("/api/audit").json())
+
+
+def test_job_runs_endpoint_hides_routine_monitoring(client, s):
+    import time
+
+    from trading.db import JobRun, utcnow
+
+    sec, _ = _setup(client)
+    client.post("/api/login", json={"username": "admin", "password": "bardzo-dlugie-haslo",
+                                    "totp": pyotp.TOTP(sec).at(int(time.time()) + 30)})
+    for job, status, detail in (("monitor", "OK", "x"), ("decision_cycle", "OK", "AAPL:HOLD:NO_ACTION"),
+                                ("monitor", "ERROR", "Traceback\nBrokerError: boom")):
+        s.add(JobRun(job=job, status=status, detail=detail, started_at=utcnow()))
+    s.commit()
+    rows = client.get("/api/jobs").json()
+    assert [r["job"] for r in rows] == ["monitor", "decision_cycle"]
+    assert rows[0]["detail"] == "BrokerError: boom"

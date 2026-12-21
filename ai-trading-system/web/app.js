@@ -333,6 +333,11 @@ async function loadAudit() {
   $("#chain-status").textContent = a.chain_ok ? "Łańcuch skrótów: nienaruszony" : `Naruszony od wpisu #${a.first_bad_id}`;
   $("#audit-table").innerHTML = `<table><thead><tr><th>#</th><th>Czas</th><th>Kto</th><th>Zdarzenie</th><th>Szczegóły</th></tr></thead><tbody>${
     a.events.map((e) => `<tr><td class="small">${e.id}</td><td class="small">${dateTime(e.ts)}</td><td class="small">${esc(e.actor)}</td><td><b class="small">${esc(e.action)}</b></td><td><pre class="json">${esc(JSON.stringify(e.payload, null, 1)).slice(0, 1500)}</pre></td></tr>`).join("")}</tbody></table>`;
+  const JOB_PL = { premarket_briefing: "Raport przed sesją", decision_cycle: "Decyzja handlowa", daily_report: "Raport dzienny",
+    weekly_report: "Raport tygodniowy", monthly_report: "Raport miesięczny", monitor: "Monitoring" };
+  const jr = await api("/api/jobs").catch(() => []);
+  $("#job-runs").innerHTML = jr.length ? `<table><thead><tr><th>Czas</th><th>Zadanie</th><th>Status</th><th>Wynik</th></tr></thead><tbody>${
+    jr.map((j) => `<tr><td class="small">${dateTime(j.started_at)}</td><td>${esc(JOB_PL[j.job] || j.job)}</td><td><span class="pill ${j.status === "OK" ? "good" : j.status === "ERROR" ? "bad" : ""}">${esc(j.status)}</span></td><td class="small">${esc(j.detail || "—")}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">Brak uruchomień.</p>`;
   const c = await api("/api/costs");
   $("#llm-costs").innerHTML = c.llm_by_agent.length ? `<table><thead><tr><th>Agent</th><th class="r">Wywołania</th><th class="r">Tokeny wej.</th><th class="r">Tokeny wyj.</th><th class="r">Koszt</th></tr></thead><tbody>${
     c.llm_by_agent.map((x) => `<tr><td>${esc(x.agent)}</td><td class="r">${x.calls}</td><td class="r">${nf(0).format(x.input)}</td><td class="r">${nf(0).format(x.output)}</td><td class="r">${money(x.usd, "USD", 4)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">Brak wywołań AI.</p>`;

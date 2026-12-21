@@ -252,19 +252,26 @@ def recover_on_start() -> None:
         s.commit()
 
 
+def build_scheduler(cls=BlockingScheduler):
+    sch = cls(timezone=NY, job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 300})
+    sch.add_job(heartbeat, CronTrigger(minute="*", timezone=NY))
+    sch.add_job(monitor, CronTrigger(day_of_week="mon-fri", hour="9-16", minute="*/5", timezone=NY))
+    sch.add_job(monitor, CronTrigger(minute="17", timezone=NY))  # poza sesją: co godzinę
+    sch.add_job(premarket, CronTrigger(day_of_week="mon-fri", hour=8, minute=35, timezone=NY))
+    sch.add_job(decision_cycle, CronTrigger(day_of_week="mon-fri", hour=9, minute=50, timezone=NY))
+    sch.add_job(daily_report, CronTrigger(day_of_week="mon-fri", hour=16, minute=20, timezone=NY))
+    sch.add_job(weekly_report, CronTrigger(day_of_week="fri", hour=17, minute=5, timezone=NY))
+    sch.add_job(monthly_report, CronTrigger(day=1, hour=7, minute=10, timezone=NY))
+    return sch
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     init_engine()
     recover_on_start()
-    sch = BlockingScheduler(timezone=NY, job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 300})
-    sch.add_job(heartbeat, CronTrigger(minute="*"))
-    sch.add_job(monitor, CronTrigger(day_of_week="mon-fri", hour="9-16", minute="*/5"))
-    sch.add_job(monitor, CronTrigger(minute="17"))  # poza sesją: co godzinę
-    sch.add_job(premarket, CronTrigger(day_of_week="mon-fri", hour=8, minute=35))
-    sch.add_job(decision_cycle, CronTrigger(day_of_week="mon-fri", hour=9, minute=50))
-    sch.add_job(daily_report, CronTrigger(day_of_week="mon-fri", hour=16, minute=20))
-    sch.add_job(weekly_report, CronTrigger(day_of_week="fri", hour=17, minute=5))
-    sch.add_job(monthly_report, CronTrigger(day=1, hour=7, minute=10))
+    # UWAGA: CronTrigger utworzony bezpośrednio NIE dziedziczy strefy schedulera (APScheduler 3) —
+    # każdy wyzwalacz musi mieć jawne timezone=NY, inaczej działa w UTC kontenera.
+    sch = build_scheduler()
     sch.start()
 
 

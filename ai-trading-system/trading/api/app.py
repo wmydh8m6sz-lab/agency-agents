@@ -473,6 +473,18 @@ def audit_log(user: str = Depends(auth.current_user), s: Session = Depends(db), 
                        for e in rows]}
 
 
+@app.get("/api/jobs")
+def job_runs(user: str = Depends(auth.current_user), s: Session = Depends(db)):
+    """Ostatnie uruchomienia zadań harmonogramu (bez heartbeat i rutynowego monitoringu OK)."""
+    from ..db import JobRun
+
+    rows = s.execute(select(JobRun).where(JobRun.job.notin_(["heartbeat"])).order_by(JobRun.id.desc()).limit(300)).scalars().all()
+    rows = [r for r in rows if not (r.job == "monitor" and r.status == "OK")][:40]
+    return [{"job": r.job, "status": r.status, "started_at": r.started_at.isoformat(),
+             "detail": (r.detail or "")[:300] if r.status == "OK" else (r.detail or "").strip().splitlines()[-1][:300] if r.detail else ""}
+            for r in rows]
+
+
 @app.get("/api/costs")
 def costs(user: str = Depends(auth.current_user), s: Session = Depends(db)):
     rows = s.execute(select(LLMUsage.agent, func.count(), func.sum(LLMUsage.input_tokens), func.sum(LLMUsage.output_tokens),
