@@ -17,7 +17,7 @@ Oceniasz kondycję finansową i wycenę spółki wyłącznie na podstawie dostar
 - Jakość zysków: jednorazowe pozycje, rozwodnienie akcji.
 
 ## Wejście
-`as_of`, `symbol`, `fundamentals` (seria kwartalna/roczna z datami złożenia), `price`, `sector`.
+`as_of`, `symbol`, `fundamentals` (dane roczne z 10-K: przychody, zyski, przepływy operacyjne, capex, `free_cash_flow`, dług, gotówka; `latest_filing_date` to najnowszy raport zawierający dany rok — dane porównawcze z późniejszych raportów są normalne i nie świadczą o korekcie), `price`, `instrument`.
 
 ## Wyjście (schemat `AnalystReport`)
 `stance` (−1 bardzo negatywnie … +1 bardzo pozytywnie), `confidence`, `summary`,

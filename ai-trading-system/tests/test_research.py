@@ -1,0 +1,28 @@
+import datetime as dt
+
+from trading.data import research
+
+
+def _fact(val, end, filed, start=None):
+    return {"val": val, "end": end, "start": start or f"{int(end[:4])}-01-01", "filed": filed, "form": "10-K", "fp": "FY"}
+
+
+def test_fundamentals_capex_fallback_fcf_and_latest_filing(monkeypatch):
+    facts = {"facts": {"us-gaap": {
+        "NetCashProvidedByUsedInOperatingActivities": {"units": {"USD": [
+            _fact(100, "2024-12-31", "2025-02-01"), _fact(90, "2024-12-31", "2026-02-01"),  # korekta w późniejszym 10-K
+            _fact(120, "2025-12-31", "2026-02-01")]}},
+        "PaymentsToAcquireProductiveAssets": {"units": {"USD": [
+            _fact(40, "2024-12-31", "2025-02-01"), _fact(70, "2025-12-31", "2026-02-01"),
+            _fact(999, "2026-12-31", "2027-02-01")]}},  # złożone po as_of — nie może wyciec
+    }}}
+
+    def fake(url, cache, max_age_h):
+        return {"0": {"cik_str": 1, "ticker": "AMZN"}} if "tickers" in url else facts
+
+    monkeypatch.setattr(research, "_sec_get", fake)
+    out = research.fundamentals("AMZN", dt.date(2026, 12, 21))
+    rows = {r["fiscal_year_end"]: r for r in out["annual"]}
+    assert set(rows) == {2024, 2025}
+    assert rows[2024]["operating_cf"] == 90 and rows[2024]["latest_filing_date"] == "2026-02-01"
+    assert rows[2025]["capex"] == 70 and rows[2025]["free_cash_flow"] == 50

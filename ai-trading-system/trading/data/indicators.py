@@ -65,6 +65,8 @@ def summarize(df: pd.DataFrame) -> dict:
     w = c.tail(252)
     out["dist_52w_high"] = r(last / w.max() - 1)
     out["dist_52w_low"] = r(last / w.min() - 1)
+    out["high_52w"] = r(w.max())
+    out["low_52w"] = r(w.min())
     if "volume" in df.columns and len(df) > 21:
         out["volume_vs_avg20"] = r(df["volume"].iloc[-1] / df["volume"].tail(21).head(20).mean())
     return out

@@ -160,7 +160,11 @@ class DecisionPipeline:
             reports["news"], modes["news"] = quant.neutral("wiadomości", "Brak źródła wiadomości (klucz Alpaca)"), "quant"
         mkt = research_macro_subset(self, as_of)
         reports["sentiment"], modes["sentiment"] = self._agent(
-            "market-sentiment-analyst", AnalystReport, {**base, "market_indicators": mkt},
+            "market-sentiment-analyst", AnalystReport,
+            {**base, "market_indicators": mkt,
+             "stock_price_context": {k: ind.get(k) for k in ("price", "live_price", "ret_1m", "ret_3m", "mom_12_1",
+                                                             "px_vs_sma50", "px_vs_sma200", "rsi14",
+                                                             "dist_52w_high", "volume_vs_avg20", "vol20_ann")}},
             lambda: quant.neutral("sentyment", "Brak danych o sentymencie"),
             untrusted=news_block if news else None, effort="low")
         audit(s, "agent:analysts", "ANALYST_REPORTS", {"proposal_id": prop.id, "modes": modes,
@@ -194,12 +198,24 @@ class DecisionPipeline:
         intent = OrderIntent(symbol, side, qty, OrderType.LIMIT, limit_px, inst.currency, qty * limit_px,
                              stop_loss=stop, take_profit=tp, proposal_id=prop.id, asset_class=inst.asset_class)
 
+        trade_plan = {"side": side.value, "currency": inst.currency, "entry_limit": str(limit_px), "qty": str(qty),
+                      "stop_loss": str(stop) if stop else None, "take_profit": str(tp) if tp else None,
+                      "high_52w": ind.get("high_52w"), "low_52w": ind.get("low_52w")}
+        if side == Side.BUY and stop and tp:
+            trade_plan.update(stop_pct=round(float(1 - stop / limit_px), 4), take_profit_pct=round(float(tp / limit_px - 1), 4),
+                              reward_risk_to_take_profit=round(float((tp - limit_px) / (limit_px - stop)), 2),
+                              exit_rules="stop-loss i take-profit składane razem ze zleceniem (bracket); "
+                                         "pozycja jest też przeglądana do sprzedaży, gdy ocena ilościowa spadnie poniżej 0")
+            if ind.get("high_52w") and ind["high_52w"] > float(limit_px):
+                trade_plan["reward_risk_to_52w_high"] = round((ind["high_52w"] - float(limit_px)) / float(limit_px - stop), 2)
+
         # 7. Ryzyko: silnik (kod) + Risk Manager (weto)
         engine = self.oms.preview(intent) if qty > 0 else None
         engine_ok = bool(engine and engine.approved)
         mandate = yaml.safe_load(st.mandate_file.read_text())
         risk, _ = self._agent("risk-manager", RiskAssessment,
                               {**base, "engine_decision": engine.to_dict() if engine else {"approved": False, "reason": "ilość = 0"},
+                               "trade_plan": trade_plan,
                                "bull": bull.model_dump(), "bear": bear.model_dump(), "mode": mode.value,
                                "mandate": mandate if mode == TradingMode.LIVE_AUTO else {"applies": False, "note": "Mandat obowiązuje wyłącznie w trybie LIVE_AUTO. W tym trybie NIE oceniaj zgodności z mandatem ani jego progów; oceniaj propozycję merytorycznie."},
                                "reports": {k: v.model_dump() for k, v in reports.items()}},
@@ -207,11 +223,17 @@ class DecisionPipeline:
         risk_veto = risk.veto or not engine_ok
 
         # 8. Portfolio Manager
-        port_payload = {"portfolio": {"equity": str(snap.equity), "cash": str(snap.cash),
+        port_payload = {"portfolio": {"currency": st.base_currency, "equity": str(snap.equity), "cash": str(snap.cash),
                                       "positions": {k: {"value": str(p.market_value), "sector": p.sector}
                                                     for k, p in snap.positions.items()}},
                         "proposed": {"side": side.value, "qty": str(qty), "value": str(qty * limit_px),
-                                     "stop_loss": str(stop), "sector": inst.sector},
+                                     "currency": inst.currency, "stop_loss": str(stop), "take_profit": str(tp),
+                                     "sector": inst.sector},
+                        "costs": [f"{c.name}: {c.detail}" for c in engine.checks
+                                  if c.name in ("commission_limit", "fx_cost_limit", "total_cost_limit")] if engine else None,
+                        "fx_note": ("Rachunek i instrument w tej samej walucie — brak przewalutowania przy transakcji."
+                                    if inst.currency == st.base_currency else
+                                    f"Instrument w {inst.currency}, rachunek w {st.base_currency} — koszt FX w kontrolach silnika."),
                         "limits": limits.exposure.model_dump()}
         pm, _ = self._agent("portfolio-manager", PortfolioAssessment, {**base, **port_payload}, quant.portfolio, effort="low")
 
@@ -221,6 +243,7 @@ class DecisionPipeline:
         cio, cio_mode = self._agent("chief-investment-officer", CIODecision,
                                     {**base, "reports": rep_payload["reports"], "macro": macro.model_dump(),
                                      "bull": bull.model_dump(), "bear": bear.model_dump(), "risk_assessment": risk.model_dump(),
+                                     "trade_plan": trade_plan,
                                      "engine_approved": engine_ok, "portfolio_assessment": pm.model_dump(),
                                      "position": {"held": bool(held), "qty": str(held.quantity) if held else "0"},
                                      "proposed_action": side.value, "mode": mode.value},

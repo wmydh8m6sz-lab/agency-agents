@@ -24,7 +24,9 @@ CONCEPTS = {
     "net_income": ["NetIncomeLoss"],
     "eps_diluted": ["EarningsPerShareDiluted"],
     "operating_cf": ["NetCashProvidedByUsedInOperatingActivities"],
-    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
+    # Spółki raportują capex pod różnymi pojęciami (np. Amazon: PaymentsToAcquireProductiveAssets)
+    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
+              "PaymentsForCapitalImprovements"],
     "long_term_debt": ["LongTermDebtNoncurrent", "LongTermDebt"],
     "equity": ["StockholdersEquity"],
     "cash": ["CashAndCashEquivalentsAtCarryingValue"],
@@ -63,6 +65,7 @@ def fundamentals(symbol: str, as_of: dt.date) -> dict:
         return {"available": False, "reason": "Błąd pobrania danych XBRL"}
     gaap = facts.get("facts", {}).get("us-gaap", {})
     years: dict[int, dict] = {}
+    filed: dict[tuple[int, str], str] = {}
     for key, names in CONCEPTS.items():
         for name in names:
             units = gaap.get(name, {}).get("units", {})
@@ -76,14 +79,25 @@ def fundamentals(symbol: str, as_of: dt.date) -> dict:
                 if "start" in v and (dt.date.fromisoformat(v["end"]) - dt.date.fromisoformat(v["start"])).days < 300:
                     continue
                 fy = dt.date.fromisoformat(v["end"]).year
+                # Ta sama wartość pojawia się w kolejnych 10-K (dane porównawcze): bierzemy
+                # najnowszą złożoną przed as_of (uwzględnia ewentualne korekty), jawnie po dacie.
+                if v["filed"] < filed.get((fy, key), ""):
+                    continue
+                filed[(fy, key)] = v["filed"]
                 years.setdefault(fy, {})[key] = v["val"]
-                years[fy]["filed"] = v["filed"]
                 got = True
             if got:
                 break
+    for fy, row in years.items():
+        if row.get("operating_cf") is not None and row.get("capex") is not None:
+            row["free_cash_flow"] = row["operating_cf"] - row["capex"]
+        row["latest_filing_date"] = max(d for (y, _), d in filed.items() if y == fy)
     last = sorted(years)[-4:]
     rows = [{"fiscal_year_end": y, **years[y]} for y in last]
-    return {"available": bool(rows), "annual": rows, "source": "SEC EDGAR XBRL 10-K"}
+    return {"available": bool(rows), "annual": rows, "source": "SEC EDGAR XBRL 10-K",
+            "units": "USD (eps_diluted: USD/akcję, diluted_shares: sztuki)",
+            "notes": "latest_filing_date = najnowszy 10-K zawierający dany rok (dane porównawcze z późniejszych "
+                     "raportów są normalne). free_cash_flow = operating_cf − capex. Tylko dane roczne (10-K)."}
 
 
 def news(symbol: str, as_of: dt.datetime, days: int = 7, limit: int = 15) -> list[dict]:

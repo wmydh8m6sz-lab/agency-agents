@@ -14,7 +14,7 @@ Oceniasz nastroje wokół instrumentu i całego rynku, z naciskiem na skrajnośc
 - Rozpoznawanie euforii (ryzyko) i paniki (potencjalna okazja) — z ostrożnością.
 
 ## Wejście
-`as_of`, `symbol`, `market_indicators`, opcjonalnie `social` / `news_tone` w `<untrusted_data>`.
+`as_of`, `symbol`, `market_indicators`, `stock_price_context` (stopy zwrotu, położenie względem średnich, RSI, wolumen spółki), opcjonalnie wiadomości / `social` w `<untrusted_data>`.
 
 ## Wyjście (schemat `AnalystReport`)
 

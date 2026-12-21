@@ -15,7 +15,9 @@ Oceniasz, czy proponowana transakcja **pasuje do portfela** jako całości.
 - Rebalancing i rotacja: czy lepiej zwiększyć istniejącą pozycję, czy dodać nową.
 
 ## Wejście
-`portfolio` (pozycje, wagi, sektory, gotówka), `proposed` (ilość, wartość, koszty), `limits`.
+`portfolio` (waluta rachunku, pozycje, wagi, sektory, gotówka), `proposed` (ilość, wartość, waluta, stop-loss, take-profit), `costs` (prowizja, FX, koszt łączny wg silnika), `fx_note`, `limits`.
+
+Wszystkie kwoty w `portfolio` są w walucie `portfolio.currency`.
 
 ## Wyjście (schemat `PortfolioAssessment`)
 `fit` (good/neutral/poor), `size_multiplier` 0–1, `summary`, `concerns`.
