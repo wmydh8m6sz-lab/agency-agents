@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import json
 from pathlib import Path
 
 import httpx
@@ -49,7 +50,8 @@ def _fetch(url: str, cache_name: str, max_age_hours: float = 20) -> bytes:
     else:
         if p.exists():
             return p.read_bytes()  # lepsze stare dane niż żadne — ale backtest, nie handel
-        raise last  # type: ignore[misc]
+        # Bez pełnego adresu w komunikacie (może zawierać klucz API w parametrach).
+        raise httpx.HTTPError(f"{type(last).__name__}: {url.split('?')[0]}") from None
     p.write_bytes(r.content)
     return r.content
 
@@ -57,10 +59,19 @@ def _fetch(url: str, cache_name: str, max_age_hours: float = 20) -> bytes:
 def fred_series(series_id: str, max_age_hours: float = 20) -> pd.Series:
     if not series_id.replace("_", "").isalnum():
         raise ValueError("niepoprawny identyfikator serii")
-    raw = _fetch(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}",
-                 f"fred_{series_id}.csv", max_age_hours)
-    df = pd.read_csv(io.BytesIO(raw))
-    df.columns = ["date", "value"]
+    key = get_settings().secret("FRED_API_KEY")
+    if key:
+        # Oficjalne API FRED (bezpłatny klucz) — niezawodne z serwerów; strona fredgraph.csv
+        # bywa blokowana przez ochronę antybotową (HTTP 403) dla adresów centrów danych.
+        raw = _fetch(f"https://api.stlouisfed.org/fred/series/observations?series_id={series_id}"
+                     f"&api_key={key}&file_type=json", f"fredapi_{series_id}.json", max_age_hours)
+        obs = json.loads(raw).get("observations", [])
+        df = pd.DataFrame([(o.get("date"), o.get("value")) for o in obs], columns=["date", "value"])
+    else:
+        raw = _fetch(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}",
+                     f"fred_{series_id}.csv", max_age_hours)
+        df = pd.read_csv(io.BytesIO(raw))
+        df.columns = ["date", "value"]
     df["date"] = pd.to_datetime(df["date"])
     df["value"] = pd.to_numeric(df["value"], errors="coerce")
     return df.dropna().set_index("date")["value"].rename(series_id)

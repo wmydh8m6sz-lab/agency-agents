@@ -200,7 +200,8 @@ class DecisionPipeline:
         mandate = yaml.safe_load(st.mandate_file.read_text())
         risk, _ = self._agent("risk-manager", RiskAssessment,
                               {**base, "engine_decision": engine.to_dict() if engine else {"approved": False, "reason": "ilość = 0"},
-                               "bull": bull.model_dump(), "bear": bear.model_dump(), "mandate": mandate,
+                               "bull": bull.model_dump(), "bear": bear.model_dump(), "mode": mode.value,
+                               "mandate": mandate if mode == TradingMode.LIVE_AUTO else {"applies": False, "note": "Mandat obowiązuje wyłącznie w trybie LIVE_AUTO. W tym trybie NIE oceniaj zgodności z mandatem ani jego progów; oceniaj propozycję merytorycznie."},
                                "reports": {k: v.model_dump() for k, v in reports.items()}},
                               lambda: quant.risk(engine_ok, bull, bear), effort="medium")
         risk_veto = risk.veto or not engine_ok

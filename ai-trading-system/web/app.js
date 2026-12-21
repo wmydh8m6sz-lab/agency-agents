@@ -431,6 +431,11 @@ $("#llm-on").onclick = async () => {
 $("#llm-off").onclick = async () => {
   try { await post("/api/settings/llm-switch", { on: false }); toast("AI wyłączone"); await loadStatus(); } catch (e) { toast(e.message); }
 };
+$("#dk-btn").onclick = async () => {
+  try { const r = await post("/api/settings/data-keys", { fred_api_key: $("#dk-fred").value, sec_contact: $("#dk-sec").value, totp: $("#dk-totp").value }); toast(`Zapisano: ${r.saved.join(", ")}`); }
+  catch (e) { toast(e.message); }
+  $("#dk-fred").value = ""; $("#dk-totp").value = "";
+};
 $("#nt-btn").onclick = async () => {
   try {
     const r = await post("/api/settings/notifications", { totp: $("#nt-totp").value });

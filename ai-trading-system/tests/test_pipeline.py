@@ -210,3 +210,14 @@ def test_macro_report_gets_market_news_as_untrusted(env, s, monkeypatch):
     content = fc.calls[0]["messages"][0]["content"]
     assert "Fed holds rates steady" in content and "<untrusted_data" in content
     assert '"market_news_items": 1' in content
+
+
+def test_risk_manager_gets_mandate_only_in_live_auto(env, s, monkeypatch):
+    monkeypatch.setattr(env, "llm_enabled", True)
+    h, q, b = _setup(env, s)
+    fc = FakeClient()
+    DecisionPipeline(s, env, b, q, h, llm=LLM(env, s, client=fc), sources=FakeSources()).analyze("AAPL")
+    risk = [c for c in fc.calls if "Risk Manager" in c["system"][0]["text"][:4000] or "risk" in str(c["output_format"]).lower()]
+    content = next(c["messages"][0]["content"] for c in fc.calls if c["output_format"] is schemas.RiskAssessment)
+    assert '"applies": false' in content and '"mode": "PAPER"' in content
+    assert risk

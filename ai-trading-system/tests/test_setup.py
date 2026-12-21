@@ -167,3 +167,21 @@ def test_analyze_runs_in_background_one_at_a_time(client, monkeypatch):
     release.set()
     time.sleep(0.2)
     assert client.post("/api/analyze", headers=H, json={"symbol": "ZZZZ"}).status_code == 400
+
+
+def test_data_keys_saved_with_2fa_and_validated(client):
+    import time
+
+    from trading.config import get_settings
+
+    sec, _ = _setup(client)
+    client.post("/api/login", json={"username": "admin", "password": "bardzo-dlugie-haslo",
+                                    "totp": pyotp.TOTP(sec).at(int(time.time()) + 30)})
+    body = {"fred_api_key": "a" * 32, "sec_contact": "ATS test@example.com"}
+    assert client.post("/api/settings/data-keys", headers=H, json={**body, "totp": "000000"}).status_code == 403
+    r = client.post("/api/settings/data-keys", headers=H,
+                    json={"fred_api_key": "zly", "totp": pyotp.TOTP(sec).at(int(time.time()) - 30)})
+    assert r.status_code == 400
+    r = client.post("/api/settings/data-keys", headers=H, json={**body, "totp": pyotp.TOTP(sec).now()})
+    assert r.json()["saved"] == ["FRED", "SEC"]
+    assert get_settings().secret("FRED_API_KEY") == "a" * 32

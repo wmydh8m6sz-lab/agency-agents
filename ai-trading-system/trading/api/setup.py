@@ -220,3 +220,37 @@ def llm_switch(body: SwitchIn, user: str = Depends(auth.current_user), s: Sessio
     audit(s, user, "LLM_SWITCH", {"on": body.on})
     s.commit()
     return {"ok": True, "on": body.on}
+
+
+class DataKeysIn(BaseModel):
+    fred_api_key: str = ""
+    sec_contact: str = ""
+    totp: str
+
+
+@router.post("/api/settings/data-keys")
+def set_data_keys(body: DataKeysIn, user: str = Depends(auth.current_user), s: Session = Depends(db)):
+    """Bezpłatne źródła danych: klucz FRED API i kontakt dla SEC EDGAR (wymóg SEC dla automatów)."""
+    import re
+
+    if not auth.verify_totp(body.totp):
+        raise HTTPException(403, "Nieprawidłowy kod 2FA")
+    st = get_settings()
+    saved = []
+    fred = body.fred_api_key.strip()
+    if fred:
+        if not re.fullmatch(r"[a-f0-9]{32}", fred):
+            raise HTTPException(400, "Klucz FRED to 32 znaki (cyfry i litery a–f).")
+        st.write_secret("FRED_API_KEY", fred)
+        saved.append("FRED")
+    sec = " ".join(body.sec_contact.split())
+    if sec:
+        if "@" not in sec or len(sec) > 120:
+            raise HTTPException(400, "Kontakt dla SEC: nazwa i adres e-mail, np. „ATS jan@example.com”.")
+        st.write_secret("ATS_SEC_USER_AGENT", sec)
+        saved.append("SEC")
+    if not saved:
+        raise HTTPException(400, "Nic do zapisania.")
+    audit(s, user, "DATA_KEYS_UPDATED", {"saved": saved})
+    s.commit()
+    return {"ok": True, "saved": saved}
