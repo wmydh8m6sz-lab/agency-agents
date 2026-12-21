@@ -259,9 +259,22 @@ async function loadProposals() {
 }
 $("#prop-filter").onchange = loadProposals;
 $("#analyze-btn").onclick = async () => {
-  const b = $("#analyze-btn"); b.disabled = true; b.textContent = "Analiza w toku…";
-  try { const p = await post("/api/analyze", { symbol: $("#analyze-symbol").value }); toast(`${p.symbol}: ${ACTION_PL[p.action]} — ${STATUS_PL[p.status]?.[0] || p.status}`); loadProposals(); }
-  catch (e) { toast(e.message); } finally { b.disabled = false; b.textContent = "Uruchom analizę"; }
+  const b = $("#analyze-btn"), sym = $("#analyze-symbol").value;
+  b.disabled = true; b.textContent = "Analiza w toku…";
+  try {
+    await post("/api/analyze", { symbol: sym });
+    toast(`${sym}: analiza uruchomiona — wynik pojawi się na liście za 1–5 min`);
+    const t0 = Date.now(), seen = new Set((await api("/api/proposals?limit=20")).map((p) => p.id));
+    const poll = setInterval(async () => {
+      const rows = await api("/api/proposals?limit=20").catch(() => []);
+      const fresh = rows.find((p) => !seen.has(p.id) && p.symbol === sym && p.status !== "ANALYZING");
+      if (fresh || Date.now() - t0 > 8 * 60e3) {
+        clearInterval(poll); b.disabled = false; b.textContent = "Uruchom analizę";
+        if (fresh) toast(`${fresh.symbol}: ${ACTION_PL[fresh.action]} — ${STATUS_PL[fresh.status]?.[0] || fresh.status}`);
+        if ($("#proposals-table")) loadProposals();
+      }
+    }, 15000);
+  } catch (e) { toast(e.message); b.disabled = false; b.textContent = "Uruchom analizę"; }
 };
 
 async function loadOrders() {

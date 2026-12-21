@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
+import threading
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -22,6 +24,7 @@ from ..config import ROOT, TradingMode, get_settings
 from ..data.providers import StaticQuoteProvider
 from ..db import AuditEvent, EquitySnapshot, LLMUsage, Order, Proposal, RiskLimitOverride, get_state, session, set_state, utcnow
 from ..execution.oms import build_snapshot
+from ..notify.notifier import notify
 from ..notify.notifier import recent as recent_notifications
 from ..risk import state as rstate
 from ..risk.limits import editable_keys, is_tighter_or_equal
@@ -37,6 +40,7 @@ async def _lifespan(_app: FastAPI):
     yield
 
 
+log = logging.getLogger("ats.api")
 app = FastAPI(title="ATS — panel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 app.include_router(setup_router)
 _quotes = None
@@ -433,18 +437,36 @@ class AnalyzeIn(BaseModel):
     symbol: str
 
 
-@app.post("/api/analyze")
-def analyze(body: AnalyzeIn, user: str = Depends(auth.current_user), s: Session = Depends(db)):
-    st = get_settings()
-    if body.symbol not in load_universe(st.universe_file):
-        raise HTTPException(400, "Symbol spoza uniwersum")
+_analysis_lock = threading.Lock()
+
+
+def _run_analysis(symbol: str, user: str) -> None:
     from ..agents.pipeline import DecisionPipeline
     from ..scheduler.jobs import history_provider
 
-    mode = rstate.current_mode(s)
-    broker = make_broker(st, s, mode if mode.is_live else TradingMode.PAPER, quotes())
-    p = DecisionPipeline(s, st, broker, quotes(), history_provider(st)).analyze(body.symbol, actor=user)
-    return _prop(p, full=True)
+    try:
+        with session() as s:
+            st = get_settings()
+            mode = rstate.current_mode(s)
+            broker = make_broker(st, s, mode if mode.is_live else TradingMode.PAPER, quotes())
+            DecisionPipeline(s, st, broker, quotes(), history_provider(st)).analyze(symbol, actor=user)
+    except Exception as e:  # noqa: BLE001
+        log.error("analiza na żądanie %s: %s", symbol, type(e).__name__)
+        notify("Analiza na żądanie nieudana", f"{symbol}: {describe_error(e)}")
+    finally:
+        _analysis_lock.release()
+
+
+@app.post("/api/analyze", status_code=202)
+def analyze(body: AnalyzeIn, user: str = Depends(auth.current_user)):
+    """Analiza z AI trwa kilka minut — uruchamiana w tle; wynik pojawia się na liście propozycji."""
+    st = get_settings()
+    if body.symbol not in load_universe(st.universe_file):
+        raise HTTPException(400, "Symbol spoza uniwersum")
+    if not _analysis_lock.acquire(blocking=False):
+        raise HTTPException(409, "Inna analiza jest w toku — poczekaj na jej wynik.")
+    threading.Thread(target=_run_analysis, args=(body.symbol, user), daemon=True, name=f"analyze-{body.symbol}").start()
+    return {"started": True, "symbol": body.symbol}
 
 
 # ---------------------------------------------------------- raporty ----------

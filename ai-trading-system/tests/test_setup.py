@@ -142,3 +142,28 @@ def test_job_runs_endpoint_hides_routine_monitoring(client, s):
     rows = client.get("/api/jobs").json()
     assert [r["job"] for r in rows] == ["monitor", "decision_cycle"]
     assert rows[0]["detail"] == "BrokerError: boom"
+
+
+def test_analyze_runs_in_background_one_at_a_time(client, monkeypatch):
+    import threading
+    import time
+
+    from trading.api import app as app_mod
+
+    started, release = threading.Event(), threading.Event()
+
+    def fake_run(symbol, user):
+        started.set()
+        release.wait(5)
+        app_mod._analysis_lock.release()
+
+    monkeypatch.setattr(app_mod, "_run_analysis", fake_run)
+    sec, _ = _setup(client)
+    client.post("/api/login", json={"username": "admin", "password": "bardzo-dlugie-haslo",
+                                    "totp": pyotp.TOTP(sec).at(int(time.time()) + 30)})
+    r = client.post("/api/analyze", headers=H, json={"symbol": "AAPL"})
+    assert r.status_code == 202 and started.wait(2)
+    assert client.post("/api/analyze", headers=H, json={"symbol": "MSFT"}).status_code == 409
+    release.set()
+    time.sleep(0.2)
+    assert client.post("/api/analyze", headers=H, json={"symbol": "ZZZZ"}).status_code == 400
