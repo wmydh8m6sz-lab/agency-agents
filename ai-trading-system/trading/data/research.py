@@ -67,10 +67,12 @@ def fundamentals(symbol: str, as_of: dt.date) -> dict:
     years: dict[int, dict] = {}
     filed: dict[tuple[int, str], str] = {}
     for key, names in CONCEPTS.items():
+        # Spółki zmieniają pojęcia XBRL w czasie (np. Amazon: capex pod innym pojęciem od 2018),
+        # więc łączymy wszystkie nazwy: pierwsza na liście ma pierwszeństwo, kolejne uzupełniają brakujące lata.
         for name in names:
             units = gaap.get(name, {}).get("units", {})
             vals = units.get("USD") or units.get("USD/shares") or units.get("shares") or []
-            got = False
+            best: dict[int, dict] = {}
             for v in vals:
                 if v.get("form") != "10-K" or v.get("fp") != "FY":
                     continue
@@ -80,14 +82,14 @@ def fundamentals(symbol: str, as_of: dt.date) -> dict:
                     continue
                 fy = dt.date.fromisoformat(v["end"]).year
                 # Ta sama wartość pojawia się w kolejnych 10-K (dane porównawcze): bierzemy
-                # najnowszą złożoną przed as_of (uwzględnia ewentualne korekty), jawnie po dacie.
-                if v["filed"] < filed.get((fy, key), ""):
+                # najnowszą złożoną przed as_of (uwzględnia ewentualne korekty).
+                if fy not in best or v["filed"] > best[fy]["filed"]:
+                    best[fy] = v
+            for fy, v in best.items():
+                if key in years.get(fy, {}):
                     continue
-                filed[(fy, key)] = v["filed"]
                 years.setdefault(fy, {})[key] = v["val"]
-                got = True
-            if got:
-                break
+                filed[(fy, key)] = v["filed"]
     for fy, row in years.items():
         if row.get("operating_cf") is not None and row.get("capex") is not None:
             row["free_cash_flow"] = row["operating_cf"] - row["capex"]
