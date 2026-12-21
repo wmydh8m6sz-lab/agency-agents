@@ -168,3 +168,6 @@ label.check input { width: auto; margin: 0; }
 
 /* Pole sekretu bez type=password: Safari nie podsuwa tu hasła panelu */
 input.secret { -webkit-text-security: disc; text-security: disc; font-family: ui-monospace, monospace; }
+
+tr.clickable { cursor: pointer; }
+tr.clickable:active { background: rgba(127,127,127,.15); }

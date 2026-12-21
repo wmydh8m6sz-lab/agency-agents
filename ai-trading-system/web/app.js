@@ -212,7 +212,11 @@ function proposalsTable(rows) {
     rows.map((p) => `<tr data-id="${p.id}"><td class="small">${dateTime(p.ts)}</td><td><b>${esc(p.symbol)}</b></td><td><span class="pill ${p.action === "BUY" ? "buy" : p.action === "SELL" ? "sell" : ""}">${esc(ACTION_PL[p.action] || p.action)}</span></td><td class="r">${p.quantity ? nf(0).format(p.quantity) : "—"}</td><td class="r">${p.limit_price ? nf().format(p.limit_price) : "—"}</td><td class="r">${p.stop_loss ? nf().format(p.stop_loss) : "—"}</td><td class="r">${pct(p.confidence, 0, false)}</td><td>${pill(p.status)}</td><td><button class="btn small" data-open="${p.id}">Szczegóły</button></td></tr>`).join("")
   }</tbody></table>`;
 }
-function bindProposalRows(root) { $$("[data-open]", root).forEach((b) => (b.onclick = () => openProposal(b.dataset.open))); }
+function bindProposalRows(root) {
+  // Cały wiersz otwiera szczegóły (na iPhonie kolumna z przyciskiem bywa poza ekranem).
+  $$("tr[data-id]", root).forEach((tr) => { tr.classList.add("clickable"); tr.onclick = (e) => { if (!e.target.closest("button:not([data-open])")) openProposal(tr.dataset.id); }; });
+  $$("[data-open]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openProposal(b.dataset.open); }));
+}
 
 function opinionCard(title, o) {
   if (!o) return "";
