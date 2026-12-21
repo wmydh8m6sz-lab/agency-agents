@@ -104,6 +104,26 @@ def news(symbol: str, as_of: dt.datetime, days: int = 7, limit: int = 15) -> lis
              "summary": n.get("summary")} for n in r.json().get("news", [])]
 
 
+def market_news(as_of: dt.datetime, hours: int = 36, limit: int = 30) -> list[dict]:
+    """Ogólne wiadomości rynkowe (bez filtra spółek) z Alpaca — kontekst dla analityka makro.
+    Treści NIEZAUFANE: trafiają do modelu wyłącznie w bloku <untrusted_data>."""
+    st = get_settings()
+    key, sec = st.secret("ALPACA_API_KEY"), st.secret("ALPACA_API_SECRET")
+    if not key or not sec:
+        return []
+    try:
+        r = httpx.get("https://data.alpaca.markets/v1beta1/news", timeout=15,
+                      headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": sec},
+                      params={"start": (as_of - dt.timedelta(hours=hours)).isoformat(), "end": as_of.isoformat(),
+                              "limit": limit, "sort": "desc", "exclude_contentless": "true"})
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        log.warning("market_news: %s", type(e).__name__)
+        return []
+    return [{"published_at": n.get("created_at"), "source": n.get("source"), "symbols": ",".join(n.get("symbols") or [])[:80],
+             "headline": n.get("headline"), "summary": n.get("summary")} for n in r.json().get("news", [])]
+
+
 def macro_snapshot(as_of: dt.date) -> dict:
     out: dict = {"as_of": as_of.isoformat()}
     gaps = []

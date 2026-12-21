@@ -37,6 +37,8 @@ class FakeSources(Sources):
                                          "summary": "<b>spam</b>"}])
     macro = staticmethod(lambda d: {"as_of": str(d), "vix": {"value": 15.0, "date": str(d)},
                                     "nasdaq_vs_sma200": {"value": 0.08, "date": str(d)}, "data_gaps": []})
+    market_news = staticmethod(lambda t: [{"published_at": "2026-12-21", "source": "x", "symbols": "",
+                                           "headline": "Fed holds rates steady", "summary": "Decision as expected."}])
 
 
 def _setup(env, s, drift=0.0012):
@@ -197,3 +199,14 @@ def test_expired_key_alerts_once_and_falls_back(env, s, monkeypatch):
         except LLMUnavailable:
             pass
     assert sent == ["AI: klucz Claude API nie działa"]
+
+
+def test_macro_report_gets_market_news_as_untrusted(env, s, monkeypatch):
+    monkeypatch.setattr(env, "llm_enabled", True)
+    h, q, b = _setup(env, s)
+    fc = FakeClient()
+    p = DecisionPipeline(s, env, b, q, h, llm=LLM(env, s, client=fc), sources=FakeSources())
+    p.macro_report(dt.date(2026, 12, 21))
+    content = fc.calls[0]["messages"][0]["content"]
+    assert "Fed holds rates steady" in content and "<untrusted_data" in content
+    assert '"market_news_items": 1' in content

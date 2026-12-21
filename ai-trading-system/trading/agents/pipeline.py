@@ -52,6 +52,7 @@ class Sources:
     fundamentals = staticmethod(research.fundamentals)
     news = staticmethod(research.news)
     macro = staticmethod(research.macro_snapshot)
+    market_news = staticmethod(research.market_news)
 
 
 class DecisionPipeline:
@@ -85,7 +86,12 @@ class DecisionPipeline:
             return MacroReport.model_validate(cached)
         data = self.src.macro(as_of)
         set_state(self.s, f"macro_raw_{as_of.isoformat()}", data)
-        rep, _ = self._agent("macroeconomic-analyst", MacroReport, data, lambda: quant.macro(data), effort="low")
+        news = self.src.market_news(utcnow())
+        block, flagged = wrap_untrusted(news, max_items=30) if news else (None, 0)
+        if flagged:
+            audit(self.s, "system:sanitizer", "PROMPT_INJECTION_SUSPECTED", {"source": "market_news", "items": flagged})
+        rep, _ = self._agent("macroeconomic-analyst", MacroReport, {**data, "market_news_items": len(news)},
+                             lambda: quant.macro(data), untrusted=block, effort="low")
         set_state(self.s, key, rep.model_dump())
         audit(self.s, "agent:macroeconomic_analyst", "MACRO_REPORT", rep.model_dump())
         self.s.commit()
