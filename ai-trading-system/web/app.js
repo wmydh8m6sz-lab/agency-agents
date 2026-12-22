@@ -256,7 +256,14 @@ async function openProposal(id) {
   $("#rej-btn") && ($("#rej-btn").onclick = () => done(() => post(`/api/proposals/${id}/reject`, {})));
 }
 
+async function loadSymbols() {
+  // Lista spółek do analizy; ponawiana przy każdym wejściu w Propozycje (np. gdy API startowało po aktualizacji).
+  if ($("#analyze-symbol").options.length) return;
+  const syms = await api("/api/universe").catch(() => []);
+  $("#analyze-symbol").innerHTML = syms.map((s) => `<option>${esc(s)}</option>`).join("");
+}
 async function loadProposals() {
+  loadSymbols();
   const st = $("#prop-filter").value;
   const rows = await api(`/api/proposals?limit=200${st ? "&status=" + st : ""}`);
   $("#proposals-table").innerHTML = proposalsTable(rows); bindProposalRows($("#proposals-table"));
@@ -457,8 +464,7 @@ async function boot() {
   if (st.needed) { showSetup(); return; }
   try {
     await loadStatus(); showApp(); await loadView("overview");
-    const syms = await api("/api/universe").catch(() => []);
-    $("#analyze-symbol").innerHTML = syms.map((s) => `<option>${esc(s)}</option>`).join("");
+    await loadSymbols();
   } catch { showLogin(); }
   setInterval(() => { if (!document.hidden && !$("#app").classList.contains("hidden")) refreshAll(); }, 60000);
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderCharts, 200); });
