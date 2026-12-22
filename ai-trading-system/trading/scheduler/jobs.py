@@ -24,6 +24,7 @@ import pandas as pd
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+from .. import market_calendar
 from ..agents.pipeline import DecisionPipeline
 from ..audit.log import audit
 from ..audit.review import run_review
@@ -80,8 +81,15 @@ def history_provider(st: Settings):
 
 
 def market_open_now() -> bool:
-    now = dt.datetime.now(NY)
-    return now.weekday() < 5 and dt.time(9, 30) <= now.time() <= dt.time(16, 0)
+    return market_calendar.is_open()
+
+
+def _closed_today() -> str | None:
+    """Powód, dla którego dziś nie ma sesji (weekend/święto), albo None."""
+    today = dt.datetime.now(NY).date()
+    if market_calendar.is_trading_day(today):
+        return None
+    return market_calendar.holiday_name(today) or "weekend"
 
 
 def _lease(s, ttl_s: int = 180) -> bool:
@@ -177,6 +185,8 @@ def monitor(s, st):
 @job("premarket_briefing")
 def premarket(s, st):
     """Przed otwarciem: raport makro + screening (bez składania zleceń)."""
+    if why := _closed_today():
+        return f"pominięto: giełda zamknięta ({why})"
     mode, q, b = _ctx(s, st)
     p = DecisionPipeline(s, st, b, q, history_provider(st))
     macro = p.macro_report(dt.date.today())
@@ -187,6 +197,8 @@ def premarket(s, st):
 @job("decision_cycle")
 def decision_cycle(s, st):
     """Po otwarciu (świeże notowania): pełny proces decyzyjny dla kandydatów."""
+    if why := _closed_today():
+        return f"pominięto: giełda zamknięta ({why})"
     mode, q, b = _ctx(s, st)
     try:
         rstate.assert_can_trade(s, st)
@@ -199,6 +211,8 @@ def decision_cycle(s, st):
 
 @job("daily_report")
 def daily_report(s, st):
+    if why := _closed_today():
+        return f"pominięto: giełda zamknięta ({why})"
     rep = run_review(s, st, 1)
     mode, q, b = _ctx(s, st)
     snap = build_snapshot(s, b)
