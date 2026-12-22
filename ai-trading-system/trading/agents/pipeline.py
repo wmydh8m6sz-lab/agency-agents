@@ -130,7 +130,7 @@ class DecisionPipeline:
             return finish("NO_ACTION", f"Brak danych historycznych: {type(e).__name__}")
         if len(bars) < 60:
             return finish("NO_ACTION", "Za krótka historia notowań.")
-        ind = ind_mod.summarize(bars)
+        ind = ind_mod.summarize(bars, partial_last=ind_mod.last_bar_partial(bars, now))
         ind["live_price"] = float(quote.price)
         qscore = ind_mod.quant_score(ind)
         fund = self.src.fundamentals(symbol, as_of) if inst.asset_class.endswith("equity") else {

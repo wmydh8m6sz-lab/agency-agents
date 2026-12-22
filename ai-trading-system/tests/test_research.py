@@ -28,3 +28,21 @@ def test_fundamentals_capex_fallback_fcf_and_latest_filing(monkeypatch):
     assert set(rows) == {2016, 2024, 2025}
     assert rows[2024]["operating_cf"] == 90 and rows[2024]["latest_filing_date"] == "2026-02-01"
     assert rows[2025]["capex"] == 70 and rows[2025]["free_cash_flow"] == 50
+
+
+def test_partial_session_volume_uses_last_closed_session():
+    import numpy as np
+    import pandas as pd
+
+    from trading.data import indicators as ind
+
+    idx = pd.date_range(end="2026-12-22", periods=80, freq="B")
+    df = pd.DataFrame({"open": 100.0, "high": 101.0, "low": 99.0, "close": np.linspace(90, 110, 80),
+                       "volume": 1_000_000.0}, index=idx)
+    df.iloc[-1, df.columns.get_loc("volume")] = 100_000.0  # 20 minut po otwarciu
+    morning = dt.datetime(2026, 12, 22, 14, 50, tzinfo=dt.UTC)  # 9:50 w Nowym Jorku
+    assert ind.last_bar_partial(df, morning)
+    assert not ind.last_bar_partial(df, dt.datetime(2026, 12, 22, 21, 30, tzinfo=dt.UTC))
+    s = ind.summarize(df, partial_last=True)
+    assert s["volume_vs_avg20"] == 1.0 and "volume_note" in s
+    assert ind.summarize(df)["volume_vs_avg20"] == 0.1

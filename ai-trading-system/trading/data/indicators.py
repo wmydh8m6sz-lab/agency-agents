@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
+from zoneinfo import ZoneInfo
+
 import numpy as np
 import pandas as pd
+
+NY = ZoneInfo("America/New_York")
 
 
 def sma(s: pd.Series, n: int) -> pd.Series:
@@ -34,8 +39,17 @@ def atr(df: pd.DataFrame, n: int = 14) -> pd.Series:
     return tr.ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
 
 
-def summarize(df: pd.DataFrame) -> dict:
-    """Zwarte podsumowanie wskaźników na ostatni dzień (wejście dla Technical Analyst)."""
+def last_bar_partial(df: pd.DataFrame, now_utc: dt.datetime) -> bool:
+    """Czy ostatnia świeca dzienna to trwająca sesja (dzisiaj w NY, przed 16:00)?"""
+    ny = now_utc.astimezone(NY)
+    return len(df) > 0 and df.index[-1].date() == ny.date() and ny.time() < dt.time(16, 0)
+
+
+def summarize(df: pd.DataFrame, partial_last: bool = False) -> dict:
+    """Zwarte podsumowanie wskaźników na ostatni dzień (wejście dla Technical Analyst).
+
+    partial_last: ostatnia świeca to trwająca sesja — jej wolumen jest niepełny, więc
+    relację wolumenu liczymy dla ostatniej ZAMKNIĘTEJ sesji (inaczej rano zawsze wychodzi „niski wolumen”)."""
     c = df["close"]
     last = float(c.iloc[-1])
     out: dict = {"price": round(last, 4), "as_of_bar": str(df.index[-1].date()), "bars": len(df)}
@@ -67,8 +81,12 @@ def summarize(df: pd.DataFrame) -> dict:
     out["dist_52w_low"] = r(last / w.min() - 1)
     out["high_52w"] = r(w.max())
     out["low_52w"] = r(w.min())
-    if "volume" in df.columns and len(df) > 21:
-        out["volume_vs_avg20"] = r(df["volume"].iloc[-1] / df["volume"].tail(21).head(20).mean())
+    if "volume" in df.columns and len(df) > 22:
+        v = df["volume"].iloc[:-1] if partial_last else df["volume"]
+        out["volume_vs_avg20"] = r(v.iloc[-1] / v.tail(21).head(20).mean())
+        if partial_last:
+            out["volume_note"] = ("volume_vs_avg20 dotyczy ostatniej zamkniętej sesji; bieżąca sesja trwa, "
+                                  "jej wolumen jest niepełny i nieporównywalny ze średnią dzienną")
     return out
 
 
