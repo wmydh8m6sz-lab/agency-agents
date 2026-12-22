@@ -197,6 +197,7 @@ def estimate_costs(
     quantity: Decimal,
     quote: Quote,
     needs_fx: bool,
+    limit_price: Decimal | None = None,
 ) -> CostEstimate:
     """Konserwatywny szacunek kosztów (prowizja, FX, połowa spreadu).
 
@@ -213,7 +214,13 @@ def estimate_costs(
     else:  # paper — modelujemy koszty jak IBKR, żeby wyniki były realistyczne
         comm = min(max(Decimal("0.005") * quantity, Decimal(1)), notional * Decimal("0.01"))
         fx = (max(notional * Decimal("0.00002"), Decimal(2))) if needs_fx else Decimal(0)
-    spread = notional * Decimal(str(quote.spread_pct / 2))
+    half = Decimal(str(quote.spread_pct / 2))
+    if limit_price is not None and quote.price:
+        # Zlecenie z limitem nie zapłaci więcej niż limit: koszt „przejścia przez spread” jest
+        # ograniczony odległością limitu od ostatniej transakcji. Ważne przy darmowym feedzie IEX,
+        # którego kwotowania bywają chwilowo bardzo szerokie (np. 6% na Visie) i nie są ceną rynku.
+        half = min(half, abs(limit_price - quote.price) / quote.price)
+    spread = notional * half
     return CostEstimate(commission=comm.quantize(Decimal("0.01")), fx_cost=fx.quantize(Decimal("0.01")),
                         spread_cost=spread.quantize(Decimal("0.01")))
 

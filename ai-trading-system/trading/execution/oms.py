@@ -95,7 +95,8 @@ class OMS:
         costs = None
         if q is not None:
             costs = estimate_costs(self._cost_model(), intent.quantity * (intent.limit_price or q.price),
-                                   intent.quantity, q, needs_fx=intent.currency != snap.currency)
+                                   intent.quantity, q, needs_fx=intent.currency != snap.currency,
+                                   limit_price=intent.limit_price)
         return self._risk_engine().evaluate(intent, snap, q, costs, now)  # type: ignore[arg-type]
 
     def place(self, intent: OrderIntent, actor: str) -> Order:
@@ -134,7 +135,7 @@ class OMS:
         q = self.quotes.get_quote(intent.symbol)
         needs_fx = intent.currency != snap.currency
         costs = estimate_costs(self._cost_model(), intent.quantity * (intent.limit_price or (q.price if q else Decimal(0))),
-                               intent.quantity, q, needs_fx) if q else None
+                               intent.quantity, q, needs_fx, limit_price=intent.limit_price) if q else None
         decision = self._risk_engine().evaluate(intent, snap, q, costs, now)  # type: ignore[arg-type]
         audit(s, "agent:risk_manager", "RISK_DECISION", {"client_order_id": cid, **decision.to_dict()})
         if decision.halt_trading:

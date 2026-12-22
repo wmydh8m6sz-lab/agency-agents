@@ -46,3 +46,18 @@ def test_partial_session_volume_uses_last_closed_session():
     s = ind.summarize(df, partial_last=True)
     assert s["volume_vs_avg20"] == 1.0 and "volume_note" in s
     assert ind.summarize(df)["volume_vs_avg20"] == 0.1
+
+
+def test_wide_iex_quote_does_not_inflate_limit_order_cost():
+    from decimal import Decimal
+
+    from trading.domain import Quote
+    from trading.risk.engine import estimate_costs
+
+    # przypadek Visy 22.12: kwotowanie IEX szerokie na ~6%, limit 0,2% nad ostatnią transakcją
+    q = Quote("V", Decimal("438.415"), dt.datetime.now(dt.UTC), "USD", bid=Decimal("425"), ask=Decimal("452"))
+    notional = Decimal("876.86")
+    wide = estimate_costs("paper", notional, Decimal(2), q, False)
+    capped = estimate_costs("paper", notional, Decimal(2), q, False, limit_price=Decimal("439.29"))
+    assert wide.spread_cost > Decimal(25)
+    assert capped.spread_cost < Decimal("1.8")  # ≤ 0,2% wartości
