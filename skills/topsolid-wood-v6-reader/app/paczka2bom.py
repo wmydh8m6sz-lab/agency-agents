@@ -716,6 +716,21 @@ def write_outputs(out: Path, stem, bom, hw_rows, weight, uwagi, lacq, notes):
 _HW_PATH = re.compile(r"(?i)[\\/](libraries|OKUCIA|PROWADNICE)[\\/]|^\$STD=")
 
 
+_ZNANE = re.compile(r"(?i)^(7[01][tb]3\d50|173l81\d0|290\.54|sekura|eri[ck]+son|konfirmat|rafix|tip.?on$|mimosrod|trzpien euro"
+                    r"|ko[łl]ek fi|dowel|tandem \d|ogranicznik frontu|gtv |viefe|uchwyt|mocowanie dr|dr[aą][zż]ek|nozka)")
+# w podzespole bez ścieżki biblioteki: tylko nazwy jednoznaczne — uchwyt, nóżka czy przelotka zawiera w swoim
+# pliku samą siebie i policzyłaby się dwa razy (320, 202B: uchwyty ×2)
+_RECZNE = re.compile(r"(?i)^(sekura|eri[ck]+son|konfirmat|ogranicznik frontu|mocowanie dr|dr[aą][zż]ek)")
+
+
+def _is_hw(r) -> bool:
+    """Wiersz tabeli części jest okuciem: z biblioteki albo wstawiony ręcznie (bez ścieżki), rozpoznany po nazwie
+    (202B: „Drążek ubraniowy 579mm”, „Mocowanie drążka” w podzespołach — TYPE_PART bez TEMPLATE_PATH)."""
+    if _HW_PATH.search(str(r.get("TEMPLATE_PATH", ""))) or r.get("OBJECT_TYPE") == "TYPE_STD":
+        return True
+    return r.get("OBJECT_TYPE") != "TYPE_SA" and bool(_RECZNE.search(str(r.get("DESIGNATION", "")).strip()))
+
+
 def subassembly_hw(parts, pkg: Path, mult: int = 1, depth: int = 0, seen=()):
     """Okucia z podzespołów TYPE_SA (np. „Podstawa” z szablonu) — TopSolid liczy je w tabeli części i na rysunku
     jako 1 sztukę i NIE rozwija ich okuć. Plik podzespołu jest w paczce: czytamy jego tabelę części i mnożymy
@@ -737,7 +752,7 @@ def subassembly_hw(parts, pkg: Path, mult: int = 1, depth: int = 0, seen=()):
             k = int(s.get("NB_OCCURRENCES") or 0) * n
             if s.get("OBJECT_TYPE") == "TYPE_SA" and not _HW_PATH.search(str(s.get("TEMPLATE_PATH", ""))):
                 continue
-            if k and (s.get("OBJECT_TYPE") == "TYPE_STD" or _HW_PATH.search(str(s.get("TEMPLATE_PATH", "")))):
+            if k and _is_hw(s):
                 hw.append((s["DESIGNATION"], k))
                 got.append(f"{s['DESIGNATION']} {k}")
         h2, i2 = subassembly_hw(sub, pkg, n, depth + 1, (*seen, f))
@@ -745,8 +760,7 @@ def subassembly_hw(parts, pkg: Path, mult: int = 1, depth: int = 0, seen=()):
         info += i2
         if got:
             agg = Counter()
-            for d, k in ((s["DESIGNATION"], int(s.get("NB_OCCURRENCES") or 0) * n) for s in sub
-                         if (s.get("OBJECT_TYPE") == "TYPE_STD" or _HW_PATH.search(str(s.get("TEMPLATE_PATH", ""))))):
+            for d, k in ((s["DESIGNATION"], int(s.get("NB_OCCURRENCES") or 0) * n) for s in sub if _is_hw(s)):
                 agg[d] += k
             got = [f"{d} {k}" for d, k in agg.items() if k]
             info.append(f"Podzespół „{des}” ({n} szt., {name}) — dodano okucia spoza tabeli rysunku: " + ", ".join(got))
@@ -783,10 +797,6 @@ def sa_not_in_dft(dft_hw, parts, sa_hw):
         if add < n:
             skip.append(f"{nm[k]} {n - add}")
     return out, skip
-
-
-_ZNANE = re.compile(r"(?i)^(7[01][tb]3\d50|173l81\d0|290\.54|sekura|eri[ck]+son|konfirmat|rafix|tip.?on$|mimosrod|trzpien euro"
-                    r"|ko[łl]ek fi|dowel|tandem \d|ogranicznik frontu|gtv |viefe|uchwyt|mocowanie dr|dr[aą][zż]ek|nozka)")
 
 
 def missing_in_dft(dft_hw, parts):

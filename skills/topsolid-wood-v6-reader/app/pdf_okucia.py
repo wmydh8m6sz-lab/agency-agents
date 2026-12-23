@@ -94,7 +94,7 @@ def write_pdf(out: Path, zlecenie: str, projekt: str, tydzien: str, rows: list[d
               uwagi: list[str], zdj: Path | None, szuf_rows: list[dict] | None = None):
     F, FB = _fonts()
     _Num._fn = F
-    tmp = out.parent / ".zdjecia_tmp"
+    tmp = out.parent / f".zdjecia_tmp_{os.getpid()}"
     tmp.mkdir(exist_ok=True)
     logo = _flat(_find(zdj, ["_LOGO_ITODI", "_LOGO"]), tmp)
     today = f"{dt.date.today():%d.%m.%Y}"

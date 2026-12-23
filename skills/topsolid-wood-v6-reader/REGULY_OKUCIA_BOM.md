@@ -159,3 +159,5 @@ okuć (202B) — dodajemy wszystko z podzespołów. Nazwy „DOWEL 8x35” (rysu
   Liczba zawiasów ≠ liczba prowadników → uwaga.
 - Kilka długości prowadnic / drążków w jednym meblu → osobny wiersz na długość (266: 3 × 350 + 1 × 300).
 - Uchwyt: nazwa z opisu na rysunku na początku, bo kolor/rozstaw bywa inny niż w katalogu.
+- Podzespoły: okucia wstawione ręcznie (TYPE_PART bez ścieżki biblioteki) liczone po nazwie — drążek, mocowanie drążka,
+  Sekura, Ericson, konfirmat, ogranicznik (202B: 5 drążków). Uchwyty/nóżki/przelotki NIE — komponent zawiera sam siebie.
