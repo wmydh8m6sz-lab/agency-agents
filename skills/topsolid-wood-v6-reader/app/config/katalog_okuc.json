@@ -146,10 +146,27 @@
  {
   "lp": 19,
   "wiersz": 22,
-  "nazwa": "SEKURA",
+  "nazwa": "SEKURA — podpórka półki",
   "kod": "282.24.720",
   "producent": "HÄFELE",
   "waga_g": 2.58
+ },
+ {
+  "lp": 95,
+  "nazwa": "ŚRUBA ERICSON — łączenie korpusów (komplet)",
+  "kod": "267.05.702",
+  "producent": "HÄFELE",
+  "waga_g": null,
+  "wiersz": null,
+  "uwaga": "kod z nazwy modelu ERICSON_267_05_702 w bibliotece okuć; do potwierdzenia"
+ },
+ {
+  "lp": 96,
+  "nazwa": "KONFIRMAT",
+  "kod": "",
+  "producent": "",
+  "waga_g": null,
+  "wiersz": null
  },
  {
   "lp": 21,
@@ -649,7 +666,7 @@
   "nazwa": "UCHWYT VIEFE COMO",
   "kod": "26",
   "producent": "",
-  "waga_g": null
+  "waga_g": 30.0
  },
  {
   "lp": 77,
@@ -657,7 +674,7 @@
   "nazwa": "UCHWYT VIEFE COMO MOSIĄDZ",
   "kod": "26",
   "producent": "",
-  "waga_g": null
+  "waga_g": 30.0
  },
  {
   "lp": 78,

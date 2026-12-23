@@ -147,3 +147,15 @@ Tabela okuć na rysunku bywa z rozwiniętymi podzespołami (szafa złożona z ko
 a bywa tylko z poziomu głównego (266 — „Podstawa”). Na każdą pozycję: `rysunek − część główna modelu` = ilość
 z podzespołów, którą rysunek już ma; z podzespołu dodajemy tylko brakującą resztę. Gdy rysunek nie ma tabeli
 okuć (202B) — dodajemy wszystko z podzespołów. Nazwy „DOWEL 8x35” (rysunek) i „KOŁEK FI 8x35 MM” (model) = ta sama pozycja.
+
+## Okucia, które wypadały z listy (zgłoszenie pracowników, 23.12.2026)
+- Sekura 282.24.720 (podpórka półki) → poz. 19; „Ericson kpl.” (łączenie dwóch korpusów, 265A: 6) → poz. 95. Kod Ericson
+  267.05.702 pochodzi tylko z nazwy modelu w bibliotece okuć — do potwierdzenia, waga nieznana.
+- Ogranicznik frontu → 43, Merida 80×80 / 180×51 → 40 / 44, sprężyna gazowa „w dół” → 72 (mocowania front/korpus
+  przyjęte w komplecie), wieszak dębowy → 75, konfirmat → 96.
+- Zasada: okucie z tabeli rysunku, którego nie ma w katalogu, trafia NA LISTĘ z nazwą z rysunku (bez kodu i wagi) + uwaga.
+  Nic nie może zniknąć tylko do uwag. Wyjątki: „rf”, przepust frezowany, regulator frontu, mocowania w komplecie.
+- Okucie jest w modelu, a tabela rysunku go nie wymienia (281A: 8 zawiasów 71t3650) → dodane z modelu + uwaga.
+  Liczba zawiasów ≠ liczba prowadników → uwaga.
+- Kilka długości prowadnic / drążków w jednym meblu → osobny wiersz na długość (266: 3 × 350 + 1 × 300).
+- Uchwyt: nazwa z opisu na rysunku na początku, bo kolor/rozstaw bywa inny niż w katalogu.

@@ -346,6 +346,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
         if l:
             extra[lp] = l
 
+    dlug = {21: Counter(), 22: Counter(), 49: Counter()}   # lp -> długość -> ilość (w meblu bywa kilka długości)
+    dodatki, wsporniki = [], 0                # okucia spoza katalogu: (nazwa, kod, ilość) — muszą być NA LIŚCIE
     hinge_by, plates = Counter(), 0          # typ zawiasu -> ilość (w jednym meblu bywają różne)
     for name, n in hw:
         u = name.upper()
@@ -377,7 +379,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
             add(9, n, "model")
             add(10, n, "model")
         elif m := re.search(r"TANDEM\s*(\d+)", u):
-            add(21 if tipon else 22, n, "model", f"L={m.group(1)}")
+            add(21 if tipon else 22, n, "model")
+            dlug[21 if tipon else 22][int(m.group(1))] += n
         elif "173L8100" in u:
             plates += n
         elif "173L8130" in u:
@@ -390,20 +393,59 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
             hinge_by["bliźniacze"] += n
         elif "NS45" in u or "NS-45" in u:
             add(80, n, "model")
-        elif m := re.search(r"DR[AĄ]ŻEK.*?(\d{3,4})", u):
-            add(49, n, "model", f"L={m.group(1)}")
-        elif "MOCOWANIE DRĄŻKA" in u or "MOCOWANIE DRAZKA" in u:
-            uwagi.append(f"„{name}” ({n}) — wsporniki są w komplecie drążka (poz. 49), pominięto")
+        elif "SEKURA" in u or "282.24.720" in u:
+            add(19, n, "model")
+        elif re.search(r"ERI[CK]+SON", u):
+            add(95, n, "model")
+        elif "KONFIRMAT" in u:
+            add(96, n, "model")
+        elif re.search(r"WIESZAK D[EĘ]BOWY", u):
+            add(75, n, "model")
+        elif "637.24.025" in u:
+            add(17, n, "model")
+        elif re.search(r"OGRANICZNIK FRONTU|STOPER.?FRONTU", u):
+            add(43, n, "model")
+        elif re.search(r"MERIDA.*80\s*[X×]\s*80", u):
+            add(40, n, "model")
+        elif re.search(r"MERIDA.*(51\s*[X×]\s*180|180\s*[X×]\s*51)", u):
+            add(44, n, "model")
+        elif m := re.search(r"SPR[EĘ][ZŻ]YNA W (D[OÓ][LŁ]|G[OÓ]R)", u):
+            add(72 if m.group(1)[0] == "D" else 71, n, "model (sprężyna gazowa klapy)")
+        elif re.fullmatch(r"MOCOWANIE (FRONT|KORPUS)", u):
+            uwagi.append(f"„{name}” ({n}) — mocowania siłownika klapy, przyjęto w komplecie z siłownikiem, sprawdź")
+        elif "PRZEPUST FREZ" in u:
+            uwagi.append(f"„{name}” ({n}) — przepust frezowany w płycie, nie jest okuciem, pominięto")
+        elif re.search(r"DR[AĄ][ZŻ]EK\s+WYSUWANY", u):
+            dodatki.append((name, "", n))
+        elif m := re.search(r"DR[AĄ][ZŻ]EK.*?(\d{3,4})", u):
+            add(49, n, "model")
+            dlug[49][int(m.group(1))] += n
+        elif re.search(r"MOCOWANIE DR[AĄ][ZŻ]KA", u):
+            wsporniki += n
         elif u in ("RF",):
             uwagi.append(f"„rf” ({n}) — element ABS skrzynki szuflady, nie jest okuciem do paczki, pominięto")
         elif u.startswith("UCHWYT") or re.search(r"HEXA|HEXI|NYXA|BAGIO|VIEFE|COMO", u):
             lp = match_handle(name + " " + notes_l, catalogue)
+            opis = next((x.split(":", 1)[1].strip() for x in notes if x.lower().startswith("uchwyt")), "")
             if lp:
                 add(lp, n, "model")
+                if opis:          # kolor/rozstaw z rysunku bywa inny niż w nazwie z katalogu (320, 265A)
+                    over[lp] = (f"UCHWYT wg rysunku: {opis} (katalog: {cat[lp]['nazwa']})",
+                                "" if cat[lp]["kod"].startswith("L=") and re.search(r"\d{2}", opis) else cat[lp]["kod"], cat[lp]["waga_g"])
             else:
-                uwagi.append(f"Nie rozpoznano uchwytu „{name}” ({n}) — dopisz do konfiguracji")
+                dodatki.append((name + (f" ({opis})" if opis else ""), "", n))
         else:
-            uwagi.append(f"Nierozpoznane okucie z rysunku: „{name}” = {n}")
+            dodatki.append((name, "", n))
+
+    if wsporniki and not q[49]:
+        dodatki.append(("Mocowanie drążka", "", wsporniki))
+    elif wsporniki and wsporniki != 2 * q[49]:
+        uwagi.append(f"Mocowania drążka: na rysunku {wsporniki}, a drążków {q[49]} (komplet = drążek + 2 wsporniki) — sprawdź")
+    if re.search(r"dr[aą][zż]k.*wkr[eę]t.*euro", notes_l):
+        uwagi.append("Rysunek: mocowania drążka na krótkie wkręty euro — wkrętów NIE doliczono, dołóż ręcznie")
+    if dodatki:
+        uwagi.append("Okucia spoza katalogu — są na liście z nazwą z rysunku, bez kodu i wagi, uzupełnij: "
+                     + "; ".join(f"{a} {k}" for a, _, k in dodatki))
 
     if q[11] != q[12]:
         uwagi.append(f"Zawieszki boków: prawych (290.54.900) {q[11]}, lewych (290.54.901) {q[12]} — zwykle po równo, sprawdź w modelu")
@@ -411,6 +453,8 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
     if plates and not hinge_by:
         hinge_by["nakładane"] = plates
         uwagi.append("Typ zawiasu nie występuje w tabeli rysunku — przyjęto NAKŁADANE (do sprawdzenia)")
+    if hinge_by and sum(hinge_by.values()) != plates:
+        uwagi.append(f"Zawiasów {sum(hinge_by.values())}, a prowadników {plates} — powinno być po równo, sprawdź na rysunku")
     for hinge_type, hinges in hinge_by.items():
         lp = {("nakładane", False): 26, ("bliźniacze", False): 27, ("wpuszczane", False): 28,
               ("nakładane", True): 29, ("bliźniacze", True): 30, ("wpuszczane", True): 31}[(hinge_type, tipon)]
@@ -421,9 +465,9 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
     # przelotki / podzłożenia z tabeli części
     for r in parts:
         d = str(r.get("DESIGNATION", "")).upper()
-        if "MERIDA" in d and re.search(r"80\s*[X×]\s*80", d):
+        if "MERIDA" in d and not q[40] and re.search(r"80\s*[X×]\s*80", d):
             add(40, r["NB_OCCURRENCES"], "model (tabela części)")
-        elif "MERIDA" in d and re.search(r"51\s*[X×]\s*180", d):
+        elif "MERIDA" in d and not q[44] and re.search(r"51\s*[X×]\s*180", d):
             add(44, r["NB_OCCURRENCES"], "model (tabela części)")
 
     # pozycje pochodne (formuły z arkusza itodi)
@@ -447,7 +491,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
     screw_for = []
     if pairs:
         # regulator frontu 295.1000 — nie dajemy (decyzja Rafała 04.12.2026)
-        n_eu = sum(WKR_TABELA.get(int(extra[lp][2:]), 6) * q[lp] for lp in (21, 22) if q[lp] and lp in extra) or 6 * pairs
+        n_eu = sum(WKR_TABELA.get(L, 6) * k for lp in (21, 22) for L, k in dlug[lp].items()) or 6 * pairs
         add(36, n_eu, "prowadnice → wkręt 3,5×16 (decyzja Rafała 04.12.2026, bez eurowkrętów); ilość wg długości")
         screw_for.append("prowadnice")
         add(89, 2 * pairs, "formuła: 2 (lewe + prawe) × szuflada")
@@ -515,14 +559,18 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
         n = q.get(lp, 0)
         w = c["waga_g"]
         c = dict(c)
+        if dlug.get(lp):          # prowadnice i drążki: osobny wiersz na każdą długość
+            for L, k in sorted(dlug[lp].items(), reverse=True):
+                w1 = round(w * L, 1) if lp == 49 else tandem_w[lp].get(L, w)
+                wt = (w1 or 0) * k
+                total += wt
+                out.append({"lp": lp, "nazwa": c["nazwa"], "kod": f"L={L}", "producent": c["producent"], "ilosc": k,
+                            "waga_szt": w1, "waga": round(wt, 2), "zrodlo": src.get(lp, ""), "grupa": ""})
+            continue
         if lp in over:
             c["nazwa"], c["kod"], w = over[lp]
         if lp in prod:
             c["producent"] = prod[lp]
-        if lp in tandem_w and lp in extra:
-            w = tandem_w[lp].get(int(extra[lp][2:]), w)
-        if lp == 49 and lp in extra:
-            w = round(w * int(extra[lp][2:]), 1)
         for grupa, k in (("", n - szuf.get(lp, 0)), ("szuflady", szuf.get(lp, 0))):
             if grupa and not k:
                 continue
@@ -534,6 +582,9 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
             out.append({"lp": lp, "nazwa": c["nazwa"], "kod": extra.get(lp) or c["kod"], "producent": c["producent"],
                         "ilosc": k or "", "waga_szt": w, "waga": round(wt, 2) if k else "", "zrodlo": how,
                         "grupa": grupa})
+    for name, kod, n in dodatki:
+        out.append({"lp": "", "nazwa": name, "kod": kod, "producent": "", "ilosc": n, "waga_szt": None, "waga": "",
+                    "zrodlo": "z tabeli rysunku (spoza katalogu)", "grupa": ""})
     bez_wagi = [r["nazwa"] for r in out if r["ilosc"] and r["waga_szt"] is None]
     if bez_wagi:
         uwagi.append("Brak wagi w katalogu (liczone jako 0 g) — uzupełnij waga_g w config/katalog_okuc.json: "
@@ -719,7 +770,7 @@ def sa_not_in_dft(dft_hw, parts, sa_hw):
     for n, k in dft_hw:
         d[_hw_key(n)] += k
     for r in parts:
-        if r.get("OBJECT_TYPE") == "TYPE_STD" or _HW_PATH.search(str(r.get("TEMPLATE_PATH", ""))):
+        if r.get("OBJECT_TYPE") != "TYPE_SA" or _HW_PATH.search(str(r.get("TEMPLATE_PATH", ""))):
             m[_hw_key(str(r.get("DESIGNATION", "")))] += int(r.get("NB_OCCURRENCES") or 0)
     for n, k in sa_hw:
         sa[_hw_key(n)] += k
@@ -734,6 +785,21 @@ def sa_not_in_dft(dft_hw, parts, sa_hw):
     return out, skip
 
 
+_ZNANE = re.compile(r"(?i)^(7[01][tb]3\d50|173l81\d0|290\.54|sekura|eri[ck]+son|konfirmat|rafix|tip.?on$|mimosrod|trzpien euro"
+                    r"|ko[łl]ek fi|dowel|tandem \d|ogranicznik frontu|gtv |viefe|uchwyt|mocowanie dr|dr[aą][zż]ek|nozka)")
+
+
+def missing_in_dft(dft_hw, parts):
+    """Okucia z modelu głównego, których tabela rysunku w ogóle nie wymienia (281A: 8 zawiasów 71t3650)."""
+    d = {_hw_key(n) for n, _ in dft_hw}
+    out = Counter()
+    for r in parts:
+        n = str(r.get("DESIGNATION", "")).strip()
+        if _ZNANE.search(n) and _hw_key(n) not in d:
+            out[n] += int(r.get("NB_OCCURRENCES") or 0)
+    return [(n, k) for n, k in out.items() if k]
+
+
 def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
     project = (dft or top).stem
     top_raw = ts.decompress(_long(top).read_bytes())
@@ -746,7 +812,14 @@ def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
     if sa_skip:
         sa_info = [i for i in sa_info if not i.startswith("Podzespół") or "NIE policzono" in i]
         sa_info.append("Okucia podzespołów są już w tabeli na rysunku — nie dodano drugi raz: " + ", ".join(sa_skip))
-    hw = list(hw) + sa_hw
+    braki = missing_in_dft(hw, parts)
+    if braki:
+        sa_info.append("W tabeli na rysunku brakuje okuć, które są w modelu — dodano z modelu: "
+                       + ", ".join(f"{n} {k}" for n, k in braki))
+    szt = sorted({t.strip() for t, _ in (ts.dft_texts(dft_raw) if dft else []) if re.fullmatch(r"(?i)\s*([2-9]|\d\d)\s*(x\s*)?szt\.?.*", t)})
+    if szt:
+        sa_info.append(f"Na rysunku jest napis „{', '.join(szt)}” — okucia policzono na 1 mebel, sprawdź czy nie trzeba pomnożyć")
+    hw = list(hw) + sa_hw + braki
     codes = sorted({t for _, t in top_str if t.startswith("$Variant=")})
     ts_elems = ts.elements(top_raw, top_str)
     panels = ts.panel_elements(ts_elems, des_map, [h for h, _ in hw])
@@ -808,6 +881,8 @@ def write_zbiorcze(out: Path, wyniki: list, bledy: list):
         for r in rows:
             if not r["ilosc"]:
                 continue
+            if r["lp"] == 36:       # te same wkręty, w nazwie tylko zastosowanie — jeden wiersz do zamówienia
+                r = dict(r, nazwa="WKRĘT 3,5X16")
             k = (r.get("grupa") or "", r["lp"], r["nazwa"], r["kod"])
             if k not in suma:
                 suma[k] = dict(r, ilosc=0, waga=0, zrodlo="")
