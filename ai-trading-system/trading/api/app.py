@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents.llm import LLM, month_spend
-from ..audit.log import audit, verify_chain
+from ..audit.log import audit, chain_report
 from ..brokers.base import describe_error
 from ..brokers.factory import make_broker, make_quotes
 from ..config import ROOT, TradingMode, get_settings
@@ -488,9 +488,10 @@ def backtest(user: str = Depends(auth.current_user)):
 
 @app.get("/api/audit")
 def audit_log(user: str = Depends(auth.current_user), s: Session = Depends(db), limit: int = 200):
-    ok, bad = verify_chain(s)
+    chain = chain_report(s)
+    ok, bad = chain["critical"] is None, chain["critical"]
     rows = s.execute(select(AuditEvent).order_by(AuditEvent.id.desc()).limit(min(limit, 1000))).scalars().all()
-    return {"chain_ok": ok, "first_bad_id": bad,
+    return {"chain_ok": ok, "first_bad_id": bad, "forks": chain["forks"],
             "events": [{"id": e.id, "ts": e.ts.isoformat(), "actor": e.actor, "action": e.action, "payload": e.payload}
                        for e in rows]}
 

@@ -232,3 +232,26 @@ def test_stale_unfilled_entry_orders_expire(s, env):
     expired = OMS(s, env, b, StaticQuoteProvider("USD")).expire_stale_entries(240)
     assert expired == ["stale"] and b.canceled == ["stale"]
     assert s.query(Order).filter_by(client_order_id="stale").one().status == "CANCELED"
+
+
+def test_audit_chain_fork_from_parallel_writers_is_not_tampering(env, s):
+    from trading.audit.log import _digest, chain_report
+    from trading.db import utcnow
+
+    for i in range(3):
+        audit(s, "system:test", "E", {"i": i})
+    s.commit()
+    # dwa procesy przeczytały ten sam „ostatni” wpis (#2) i oba dopisały się do niego
+    second = s.get(AuditEvent, 2)
+    ts = utcnow().replace(microsecond=0)
+    s.add(AuditEvent(ts=ts, actor="system:other", action="E2", payload={}, prev_hash=second.hash,
+                     hash=_digest(second.hash, ts.isoformat(), "system:other", "E2", {})))
+    s.commit()
+    audit(s, "system:test", "E", {"i": 4})
+    s.commit()
+    assert chain_report(s) == {"critical": None, "forks": [4]}
+    assert verify_chain(s) == (True, None)
+    # usunięcie wpisu zostawia „wiszący” poprzednik — to nadal alarm krytyczny
+    s.delete(s.get(AuditEvent, 4))
+    s.commit()
+    assert verify_chain(s) == (False, 5)

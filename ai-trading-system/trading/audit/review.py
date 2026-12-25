@@ -12,15 +12,21 @@ from ..agents.schemas import AuditReport, Finding
 from ..config import Settings
 from ..db import AuditEvent, EquitySnapshot, Order, Proposal, utcnow
 from ..risk.service import active_limits
-from .log import audit, verify_chain
+from .log import audit, chain_report
 
 
 def deterministic_findings(s: Session, settings: Settings, since: dt.datetime) -> tuple[list[Finding], dict]:
     f: list[Finding] = []
-    ok, bad = verify_chain(s)
+    chain = chain_report(s)
+    ok, bad = chain["critical"] is None, chain["critical"]
     if not ok:
         f.append(Finding(severity="critical", title="Naruszona integralność dziennika audytowego",
-                         detail=f"Łańcuch skrótów przerwany przy wpisie #{bad}."))
+                         detail=f"Wpis #{bad} ma zmienioną treść albo brakuje jego poprzednika."))
+    if chain["forks"]:
+        f.append(Finding(severity="warning", title="Rozwidlenia łańcucha dziennika (równoległe zapisy)",
+                         detail=f"Wpisy {', '.join('#' + str(i) for i in chain['forks'][:10])}: treść nienaruszona, "
+                                "ale dopisane równolegle przez dwa procesy (błąd naprawiony 25.12.2026). "
+                                "Nowe rozwidlenia po tej dacie należy wyjaśnić."))
     limits, _, _ = active_limits(s, settings)
     orders = s.execute(select(Order).where(Order.created_at >= since)).scalars().all()
     unknown = [o for o in orders if o.status == "UNKNOWN"]
@@ -62,7 +68,7 @@ def deterministic_findings(s: Session, settings: Settings, since: dt.datetime) -
         "no_action": sum(p.status == "NO_ACTION" for p in props),
         "blocked_by_risk": sum(p.status == "BLOCKED_BY_RISK" for p in props),
         "return": (float(eq[-1].equity) / float(eq[0].equity) - 1) if len(eq) > 1 else None,
-        "llm_month_usd": round(spend, 2), "audit_chain_ok": ok,
+        "llm_month_usd": round(spend, 2), "audit_chain_ok": ok, "audit_chain_forks": chain["forks"],
     }
     return f, stats
 
