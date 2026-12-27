@@ -27,6 +27,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..audit.log import audit
+from ..backtest import odds as odds_mod
 from ..brokers.base import Broker
 from ..config import Settings, TradingMode
 from ..data import indicators as ind_mod
@@ -208,6 +209,17 @@ class DecisionPipeline:
                                          "pozycja jest też przeglądana do sprzedaży, gdy ocena ilościowa spadnie poniżej 0")
             if ind.get("high_52w") and ind["high_52w"] > float(limit_px):
                 trade_plan["reward_risk_to_52w_high"] = round((ind["high_52w"] - float(limit_px)) / float(limit_px - stop), 2)
+            # Realne szanse planu z historii spółki (kod, nie LLM): stop najpierw / cel najpierw / nic.
+            try:
+                e, sl = float(limit_px), float(stop)
+                trade_plan["odds"] = {
+                    "to_take_profit_20d": odds_mod.outcome_odds(bars, e, sl, float(tp), horizon=20),
+                    "to_take_profit_60d": odds_mod.outcome_odds(bars, e, sl, float(tp), horizon=60),
+                }
+                if ind.get("high_52w") and ind["high_52w"] > e * 1.01:
+                    trade_plan["odds"]["to_52w_high_20d"] = odds_mod.outcome_odds(bars, e, sl, ind["high_52w"], horizon=20)
+            except Exception as ex:  # noqa: BLE001 — brak szans nie może zatrzymać analizy
+                trade_plan["odds"] = {"available": False, "reason": type(ex).__name__}
 
         # 7. Ryzyko: silnik (kod) + Risk Manager (weto)
         engine = self.oms.preview(intent) if qty > 0 else None

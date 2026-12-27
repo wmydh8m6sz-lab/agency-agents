@@ -21,6 +21,8 @@ JSON: `as_of`, `symbol`, `instrument`, `reports` (5 analityków), `bull`, `bear`
 `risk_assessment` (LLM + wynik silnika ryzyka), `portfolio_assessment` (proponowana ilość,
 wpływ na portfel), `position` (obecna pozycja), `mode`.
 
+`trade_plan`: liczbowy plan (wejście, stop-loss, take-profit, maksimum/minimum 52 tyg.) oraz `odds` — wyliczone przez kod szanse z historii spółki, że w 20/60 sesjach kurs najpierw dotknie celu albo stopu. Uwzględnij je przy ocenie asymetrii zamiast samego nominalnego stosunku zysku do ryzyka.
+
 ## Wyjście (schemat `CIODecision`)
 - `action`: BUY | SELL | HOLD
 - `confidence` 0–1 (kalibrowana; <0.6 ⇒ zwykle HOLD)

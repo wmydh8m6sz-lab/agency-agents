@@ -51,6 +51,88 @@ def _sec_get(url: str, cache: str, max_age_h: float) -> dict | None:
     return r.json()
 
 
+# Pozycje przepływowe, które można sumować/odejmować (kwartał = różnica narastających okresów).
+ADDITIVE = ("revenue", "operating_income", "net_income", "operating_cf", "capex")
+BALANCE = ("cash", "long_term_debt", "equity")
+
+
+def _period_facts(gaap: dict, names: list[str], as_of: dt.date) -> dict[tuple[str, str], dict]:
+    """Wartości okresowe (10-Q/10-K, złożone ≤ as_of) po (start, end); najnowsze złożenie wygrywa,
+    pierwsze pojęcie z listy ma pierwszeństwo, kolejne uzupełniają brakujące okresy."""
+    out: dict[tuple[str, str], dict] = {}
+    for name in names:
+        units = gaap.get(name, {}).get("units", {})
+        vals = units.get("USD") or units.get("USD/shares") or units.get("shares") or []
+        best: dict[tuple[str, str], dict] = {}
+        for v in vals:
+            if v.get("form") not in ("10-Q", "10-K") or dt.date.fromisoformat(v["filed"]) > as_of:
+                continue
+            k = (v.get("start", ""), v["end"])
+            if k not in best or v["filed"] > best[k]["filed"]:
+                best[k] = v
+        for k, v in best.items():
+            out.setdefault(k, v)
+    return out
+
+
+def _quarters(facts: dict[tuple[str, str], dict], additive: bool) -> dict[str, float]:
+    """Wartości kwartalne po dacie końca kwartału. Bezpośrednie (okres 80–100 dni) albo —
+    dla pozycji addytywnych — różnica dwóch okresów narastających o tym samym początku
+    (np. 9M − 6M, rok − 9M = IV kwartał, którego spółki zwykle nie raportują osobno)."""
+    days = lambda a, b: (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days  # noqa: E731
+    q = {end: v["val"] for (start, end), v in facts.items() if start and 80 <= days(start, end) <= 100}
+    if additive:
+        by_start: dict[str, list[tuple[str, float]]] = {}
+        for (start, end), v in facts.items():
+            if start:
+                by_start.setdefault(start, []).append((end, v["val"]))
+        for lst in by_start.values():
+            lst.sort()
+            for (e1, v1), (e2, v2) in zip(lst, lst[1:], strict=False):
+                if 80 <= days(e1, e2) <= 100 and e2 not in q:
+                    q[e2] = v2 - v1
+    return q
+
+
+def _recent(gaap: dict, as_of: dt.date) -> dict:
+    """Ostatnie kwartały, suma 4 kwartałów (TTM) i najnowszy bilans — dane z 10-Q, nie tylko z 10-K."""
+    qs: dict[str, dict[str, float]] = {}
+    for key in (*ADDITIVE, "eps_diluted", "diluted_shares"):
+        for end, val in _quarters(_period_facts(gaap, CONCEPTS[key], as_of), key in ADDITIVE).items():
+            qs.setdefault(end, {})[key] = val
+    ends = sorted(qs)
+    rows = []
+    for end in ends[-6:]:
+        r = {"quarter_end": end, **qs[end]}
+        if r.get("operating_cf") is not None and r.get("capex") is not None:
+            r["free_cash_flow"] = r["operating_cf"] - r["capex"]
+        rows.append(r)
+    out: dict = {"quarterly": rows}
+    last4 = ends[-4:]
+    if len(last4) == 4 and (dt.date.fromisoformat(last4[-1]) - dt.date.fromisoformat(last4[0])).days < 300:
+        ttm = {"period_end": last4[-1]}
+        for key in ADDITIVE:
+            vals = [qs[e].get(key) for e in last4]
+            if all(v is not None for v in vals):
+                ttm[key] = sum(vals)
+        if "operating_cf" in ttm and "capex" in ttm:
+            ttm["free_cash_flow"] = ttm["operating_cf"] - ttm["capex"]
+        shares = qs[last4[-1]].get("diluted_shares")
+        if shares and "net_income" in ttm:
+            ttm["eps_diluted_ttm"] = round(ttm["net_income"] / shares, 2)
+            ttm["diluted_shares_latest_quarter"] = shares
+        out["ttm"] = ttm
+    bal: dict = {}
+    for key in BALANCE:
+        facts = {k: v for k, v in _period_facts(gaap, CONCEPTS[key], as_of).items() if not k[0]}
+        if facts:
+            end = max(e for _, e in facts)
+            bal[key], bal["as_of_end"] = facts[("", end)]["val"], max(end, bal.get("as_of_end", ""))
+    if bal:
+        out["latest_balance"] = bal
+    return out
+
+
 def fundamentals(symbol: str, as_of: dt.date) -> dict:
     """Dane roczne (10-K) złożone PRZED as_of — punkt w czasie, bez look-ahead."""
     tickers = _sec_get("https://www.sec.gov/files/company_tickers.json", "sec_tickers.json", 24 * 7)
@@ -96,10 +178,15 @@ def fundamentals(symbol: str, as_of: dt.date) -> dict:
         row["latest_filing_date"] = max(d for (y, _), d in filed.items() if y == fy)
     last = sorted(years)[-4:]
     rows = [{"fiscal_year_end": y, **years[y]} for y in last]
-    return {"available": bool(rows), "annual": rows, "source": "SEC EDGAR XBRL 10-K",
+    return {"available": bool(rows), "annual": rows, **_recent(gaap, as_of),
+            "source": "SEC EDGAR XBRL 10-K i 10-Q",
             "units": "USD (eps_diluted: USD/akcję, diluted_shares: sztuki)",
-            "notes": "latest_filing_date = najnowszy 10-K zawierający dany rok (dane porównawcze z późniejszych "
-                     "raportów są normalne). free_cash_flow = operating_cf − capex. Tylko dane roczne (10-K)."}
+            "notes": "annual: lata obrotowe z 10-K; latest_filing_date = najnowszy 10-K zawierający dany rok (dane "
+                     "porównawcze z późniejszych raportów są normalne). quarterly: ostatnie kwartały z 10-Q; IV kwartał "
+                     "wyliczony jako rok − 9 miesięcy, a przepływy kwartalne jako różnice okresów narastających. "
+                     "ttm: suma 4 ostatnich kwartałów; eps_diluted_ttm = zysk netto TTM / akcje rozwodnione z "
+                     "ostatniego kwartału. latest_balance: najnowszy bilans (10-Q lub 10-K). "
+                     "free_cash_flow = operating_cf − capex. Wycenę (P/E, P/FCF) licz na TTM."}
 
 
 def news(symbol: str, as_of: dt.datetime, days: int = 7, limit: int = 15) -> list[dict]:

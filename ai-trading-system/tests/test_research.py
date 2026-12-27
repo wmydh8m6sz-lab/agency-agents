@@ -61,3 +61,52 @@ def test_wide_iex_quote_does_not_inflate_limit_order_cost():
     capped = estimate_costs("paper", notional, Decimal(2), q, False, limit_price=Decimal("439.29"))
     assert wide.spread_cost > Decimal(25)
     assert capped.spread_cost < Decimal("1.8")  # ≤ 0,2% wartości
+
+
+def test_quarters_from_ytd_and_ttm(monkeypatch):
+    def f(val, start, end, filed, form="10-Q"):
+        return {"val": val, "start": start, "end": end, "filed": filed, "form": form, "fp": "Q"}
+
+    facts = {"facts": {"us-gaap": {
+        # przychody: kwartały podane wprost; IV kwartał tylko jako rok − 9M
+        "Revenues": {"units": {"USD": [
+            f(10, "2025-01-01", "2025-03-31", "2025-04-30"), f(11, "2025-04-01", "2025-06-30", "2025-07-30"),
+            f(12, "2025-07-01", "2025-09-30", "2025-10-30"), f(33, "2025-01-01", "2025-09-30", "2025-10-30"),
+            f(46, "2025-01-01", "2025-12-31", "2026-02-01", "10-K"), f(14, "2026-01-01", "2026-03-31", "2026-04-30"),
+            f(99, "2026-04-01", "2026-06-30", "2026-07-30")]}},  # złożone po as_of
+        # przepływy: tylko narastająco (jak w wielu 10-Q)
+        "NetCashProvidedByUsedInOperatingActivities": {"units": {"USD": [
+            f(5, "2025-01-01", "2025-03-31", "2025-04-30"), f(12, "2025-01-01", "2025-06-30", "2025-07-30"),
+            f(20, "2025-01-01", "2025-09-30", "2025-10-30"), f(30, "2025-01-01", "2025-12-31", "2026-02-01", "10-K"),
+            f(6, "2026-01-01", "2026-03-31", "2026-04-30")]}},
+        "CashAndCashEquivalentsAtCarryingValue": {"units": {"USD": [
+            {"val": 7, "end": "2025-12-31", "filed": "2026-02-01", "form": "10-K"},
+            {"val": 8, "end": "2026-03-31", "filed": "2026-04-30", "form": "10-Q"}]}},
+    }}}
+    monkeypatch.setattr(research, "_sec_get",
+                        lambda url, c, m: {"0": {"cik_str": 1, "ticker": "X"}} if "tickers" in url else facts)
+    out = research.fundamentals("X", dt.date(2026, 6, 1))
+    q = {r["quarter_end"]: r for r in out["quarterly"]}
+    assert q["2025-12-31"]["revenue"] == 13 and q["2025-12-31"]["operating_cf"] == 10
+    assert q["2025-06-30"]["operating_cf"] == 7 and "2026-06-30" not in q
+    assert out["ttm"]["revenue"] == 11 + 12 + 13 + 14 and out["ttm"]["operating_cf"] == 7 + 8 + 10 + 6
+    assert out["latest_balance"]["cash"] == 8
+
+
+def test_outcome_odds_stop_vs_target():
+    import numpy as np
+    import pandas as pd
+
+    from trading.backtest.odds import outcome_odds
+
+    rng = np.random.default_rng(3)
+    c = 100 * np.cumprod(1 + rng.normal(0, 0.015, 300))
+    df = pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c},
+                      index=pd.date_range("2025-01-01", periods=300, freq="B"))
+    near = outcome_odds(df, c[-1], c[-1] * 0.94, c[-1] * 1.03)
+    far = outcome_odds(df, c[-1], c[-1] * 0.94, c[-1] * 1.25)
+    assert near["simulated"]["target_first"] > far["simulated"]["target_first"]
+    s = far["simulated"]
+    assert abs(s["target_first"] + s["stop_first"] + s["neither"] - 1) < 0.01
+    assert far["historical"]["samples"] > 200
+    assert outcome_odds(df, 100, 101, 110)["available"] is False

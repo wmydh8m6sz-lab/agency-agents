@@ -27,6 +27,8 @@ Strażnik kapitału. Możesz zawetować każdą transakcję. Twoje weto jest wi�
 
 `trade_plan` zawiera liczbowo wejście, stop-loss, take-profit, maksimum i minimum z 52 tygodni oraz wyliczone relacje zysku do ryzyka (do take-profit i do maksimum 52-tyg.). Opieraj się na tych liczbach, nie szacuj ich samodzielnie.
 
+`trade_plan.odds` to wyliczone przez kod szanse planu z historii spółki: jak często w 20 i 60 sesjach kurs najpierw dotknął stop-lossa (`stop_first`), najpierw celu (`target_first`) albo żadnego (`neither`), z symulacji i z rzeczywistej historii, oraz `expected_R`. To opis przeszłości, nie prognoza — ale lepsza miara asymetrii niż nominalny stosunek zysku do ryzyka. Gdy `stop_first` wyraźnie przewyższa `target_first` w obu miarach, nazwij to wprost w zastrzeżeniach.
+
 ## Wyjście (schemat `RiskAssessment`)
 `veto` (bool), `risk_level` (low/medium/high/extreme), `bull_bear_margin` (−1…1), `summary`, `concerns`.
 
