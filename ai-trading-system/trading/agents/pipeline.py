@@ -173,6 +173,14 @@ class DecisionPipeline:
             return finish("NO_ACTION", "Za krótka historia notowań.")
         ind = ind_mod.summarize(bars, partial_last=ind_mod.last_bar_partial(bars, now))
         ind["live_price"] = float(quote.price)
+        try:  # siła względna: zwrot instrumentu minus S&P 500 (SPY)
+            spy = self.history.get_daily_bars("SPY", as_of - dt.timedelta(days=420), as_of)["close"]
+            for n, k in ((63, "3m"), (126, "6m")):
+                if len(bars) > n and len(spy) > n:
+                    ind[f"rel_strength_vs_spy_{k}"] = round(float(
+                        bars["close"].iloc[-1] / bars["close"].iloc[-1 - n] - spy.iloc[-1] / spy.iloc[-1 - n]), 4)
+        except Exception as e:  # noqa: BLE001
+            log.warning("SPY: brak danych do siły względnej (%s)", type(e).__name__)
         qscore = ind_mod.quant_score(ind, _scale(inst, ind))
         fund = self.src.fundamentals(symbol, as_of) if inst.asset_class.endswith("equity") else {
             "available": False, "reason": "ETF — analiza fundamentalna spółki nie dotyczy"}

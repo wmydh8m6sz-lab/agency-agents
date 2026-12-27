@@ -137,6 +137,37 @@ def _ctx(s, st):
     return mode, q, b
 
 
+BIG_MOVE = 0.05  # ruch posiadanej pozycji względem wczorajszego zamknięcia, od którego wysyłamy alert
+
+
+def _big_moves(s, st, q, snap) -> None:
+    """Alert (raz dziennie na spółkę), gdy posiadana pozycja rusza się o ≥5% w ciągu sesji."""
+    today = dt.datetime.now(NY).date()
+    sent = get_state(s, "big_move_alerts")
+    if sent.get("date") != today.isoformat():
+        sent = {"date": today.isoformat(), "symbols": []}
+    hist = history_provider(st)
+    for sym in snap.positions:
+        if sym in sent["symbols"]:
+            continue
+        try:
+            bars = hist.get_daily_bars(sym, today - dt.timedelta(days=10), today)
+            prev = [c for d, c in zip(bars.index, bars["close"], strict=False) if d.date() < today]
+            qt = q.get_quote(sym)
+            if not prev or not qt:
+                continue
+            move = float(qt.price) / float(prev[-1]) - 1
+        except Exception as e:  # noqa: BLE001 — alert pomocniczy, brak danych nie jest błędem
+            log.warning("%s: brak danych do alertu ruchu (%s)", sym, type(e).__name__)
+            continue
+        if abs(move) >= BIG_MOVE:
+            sent["symbols"].append(sym)
+            notify(f"Duży ruch: {sym} {move:+.1%}", f"{sym} {qt.price} vs wczorajsze zamknięcie {prev[-1]:.2f}. "
+                   "Stop-loss u brokera działa niezależnie; sprawdź wiadomości w panelu.",
+                   "high" if move < 0 else "default")
+    set_state(s, "big_move_alerts", sent)
+
+
 @job("heartbeat")
 def heartbeat(s, st):
     set_state(s, "heartbeat", {"at": utcnow().isoformat(), "holder": HOLDER})
@@ -178,6 +209,7 @@ def monitor(s, st):
             notify("Przekroczenie limitu — handel wstrzymany", reason, "high")
         rstate.halt_trading(s, "system:monitor", reason)
     if market_open_now():
+        _big_moves(s, st, q, snap)
         stale = [sym for sym in snap.positions if (qq := q.get_quote(sym)) is None
                  or (utcnow() - qq.ts).total_seconds() > st.max_quote_age_seconds]
         if stale:
@@ -195,7 +227,22 @@ def premarket(s, st):
     mode, q, b = _ctx(s, st)
     p = DecisionPipeline(s, st, b, q, history_provider(st))
     macro = p.macro_report(dt.date.today())
-    notify("Raport przed sesją", f"Reżim: {macro.regime}, ocena {macro.stance:+.2f}. {macro.summary[:300]}")
+    msg = f"Reżim: {macro.regime}, ocena {macro.stance:+.2f}. {macro.summary[:300]}"
+    from ..data import research
+
+    soon = []
+    for sym in build_snapshot(s, b).positions:
+        try:
+            e = research.earnings_calendar(sym, dt.date.today())
+        except Exception as ex:  # noqa: BLE001
+            log.warning("%s: brak kalendarza wyników (%s)", sym, type(ex).__name__)
+            continue
+        if e.get("available") and e["days_to_next"] <= 5:
+            soon.append(f"{sym} ~{e['next_estimate']}")
+    if soon:
+        msg += ("\nUWAGA — wyniki posiadanych spółek w ciągu 5 dni (szacunek): " + ", ".join(soon)
+                + ". Możliwa luka cenowa poniżej stop-lossa.")
+    notify("Raport przed sesją", msg)
     return macro.regime
 
 
@@ -222,8 +269,16 @@ def daily_report(s, st):
     mode, q, b = _ctx(s, st)
     snap = build_snapshot(s, b)
     pnl = float(snap.equity / snap.equity_start_of_day - 1)
+    extra = ""
+    try:
+        left = (dt.date.fromisoformat(st.anthropic_key_expires) - dt.date.today()).days
+        if left <= 14:
+            extra = (f" UWAGA: klucz Claude API wygasa za {left} dni ({st.anthropic_key_expires}) — "
+                     "wygeneruj nowy w konsoli Anthropic i wpisz go w panelu (Ustawienia).")
+    except ValueError:
+        pass
     notify("Raport po sesji", f"Wartość {snap.equity:.2f} {snap.currency} ({pnl:+.2%} dziś). Audyt: {rep.status}. "
-           f"{len(rep.findings)} ustaleń.", "high" if rep.status == "critical" else "default")
+           f"{len(rep.findings)} ustaleń.{extra}", "high" if (rep.status == "critical" or extra) else "default")
 
 
 @job("weekly_report")
@@ -253,7 +308,15 @@ def weekly_report(s, st):
 @job("monthly_report")
 def monthly_report(s, st):
     rep = run_review(s, st, 31)
-    notify("Podsumowanie miesiąca", rep.summary[:900])
+    from ..audit import journal
+
+    try:
+        r = journal.live_readiness(s, history_provider(st), dt.datetime.now(NY).date(), rep.status)
+        audit(s, "system:review", "LIVE_READINESS", r)
+        rtxt = "\n" + journal.readiness_text(r)
+    except Exception as e:  # noqa: BLE001
+        rtxt = f"\nGotowość: niedostępna ({type(e).__name__})."
+    notify("Podsumowanie miesiąca", rep.summary[:600] + rtxt[:500])
 
 
 def recover_on_start() -> None:

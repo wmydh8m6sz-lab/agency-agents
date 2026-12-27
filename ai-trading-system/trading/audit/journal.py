@@ -100,3 +100,34 @@ def text(summary: dict) -> str:
     return (f"Skutki decyzji (20 sesji, vs S&P 500): KUP {b['scored']}/{b['decisions']} ocenionych, średnio "
             f"{pct(b['avg_excess'])}, lepiej od rynku {b['beat_market'] or 0:.0%}; TRZYMAJ średnio {pct(hld['avg_excess'])}. "
             f"Pewność ≥0,6: {pct(c['conf>=0.6']['avg_excess'])}, <0,6: {pct(c['conf<0.6']['avg_excess'])}.")
+
+
+def live_readiness(s: Session, history, as_of: dt.date, audit_status: str) -> dict:
+    """Obiektywne kryteria przed rozmową o handlu rzeczywistym. Sama lista niczego nie włącza —
+    tryb rzeczywisty wymaga osobnej, wyraźnej zgody właściciela i 2FA."""
+    from ..db import EquitySnapshot
+
+    snaps = s.execute(select(EquitySnapshot.ts, EquitySnapshot.equity).where(EquitySnapshot.is_live.is_(False))
+                      .order_by(EquitySnapshot.ts)).all()
+    days = (as_of - snaps[0][0].date()).days if snaps else 0
+    peak, mdd = 0.0, 0.0
+    for _, eq in snaps:
+        peak = max(peak, float(eq))
+        mdd = max(mdd, 1 - float(eq) / peak) if peak else mdd
+    buy = summarize(outcomes(s, history, as_of, lookback_days=365))["by_action"]["BUY"]
+    crit = [
+        ("Co najmniej 60 dni testów", days >= 60, f"{days} dni"),
+        ("Co najmniej 10 ocenionych zakupów (20 sesji)", buy["scored"] >= 10, f"{buy['scored']}"),
+        ("Zakupy średnio lepsze od S&P 500", (buy["avg_excess"] or 0) > 0,
+         "—" if buy["avg_excess"] is None else f"{buy['avg_excess']:+.1%}"),
+        ("Maks. obsunięcie portfela < 5%", mdd < 0.05, f"{mdd:.1%}"),
+        ("Audyt miesiąca bez krytycznych ustaleń", audit_status != "critical", audit_status),
+    ]
+    return {"ready": all(ok for _, ok, _ in crit), "criteria": [{"name": n, "ok": ok, "value": v} for n, ok, v in crit]}
+
+
+def readiness_text(r: dict) -> str:
+    lines = [f"{'✓' if c['ok'] else '✗'} {c['name']}: {c['value']}" for c in r["criteria"]]
+    head = ("Gotowość do handlu rzeczywistym: kryteria spełnione — decyzja należy wyłącznie do Ciebie."
+            if r["ready"] else "Gotowość do handlu rzeczywistym: jeszcze nie.")
+    return head + "\n" + "\n".join(lines)

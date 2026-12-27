@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     llm_effort: str = "medium"
     llm_max_tokens: int = 16000
     llm_monthly_budget_usd: float = 60.0
+    # Data wygaśnięcia klucza Claude API (RRRR-MM-DD) — przypomnienie w raporcie dziennym na 14 dni przed.
+    anthropic_key_expires: str = "2027-03-20"
 
     # Panel
     session_secret: SecretStr = SecretStr("")

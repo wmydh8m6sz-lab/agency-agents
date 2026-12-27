@@ -290,3 +290,14 @@ def test_guards_cooldown_correlation_risk_off(s):
     calm = {"nasdaq_vs_sma200": {"value": 0.05}, "vix": {"value": 35}}
     stress = {"nasdaq_vs_sma200": {"value": -0.04}, "vix": {"value": 18}, "high_yield_spread_3m_change": {"value": 1.4}}
     assert guards.risk_off(calm) is None and guards.risk_off(stress)
+
+
+def test_live_readiness_is_not_ready_on_empty_history(env, s):
+    import datetime as dt
+
+    from trading.audit import journal
+
+    h, _, _ = _setup(env, s)
+    r = journal.live_readiness(s, h, dt.date(2026, 12, 28), "ok")
+    assert r["ready"] is False and len(r["criteria"]) == 5
+    assert "jeszcze nie" in journal.readiness_text(r)
