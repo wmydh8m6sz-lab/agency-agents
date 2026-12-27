@@ -56,3 +56,32 @@ def test_closed_trade_stats():
     c = closed_trades(fills)
     assert c["closed"] == 2 and c["win_rate"] == 0.5 and c["profit_factor"] == 4.0
     assert "zyskownych 50%" in closed_text(c)
+
+
+def test_dividends_credit_limited_to_treaty_rate():
+    from trading.audit.tax import Dividend, dividends_pl
+
+    divs = [Dividend(dt.date(2026, 9, 2), "V", D(10), D("1.50")),   # 15% w USA (W-8BEN)
+            Dividend(dt.date(2026, 9, 2), "KO", D(10), D(3))]       # 30% w USA (brak W-8BEN)
+    r = dividends_pl(divs, 2026, rate_before)
+    assert r["gross_pln"] == "74.00"                  # 20 × 3,70
+    assert r["credit_pln"] == "11.10"                 # 2 × 15% × 37
+    assert r["tax_due_pln"] == "3"                    # 19% × 74 = 14,06 − 11,10 = 2,96 → 3
+    rep = pit38([], 2026, rate_before)
+    rep["dividends"] = r
+    assert "DYWIDENDY" in to_csv(rep)
+
+
+def test_alpaca_dividends_merge_withholding():
+    import httpx
+
+    from trading.brokers.alpaca import AlpacaBroker
+
+    def handler(req):
+        return httpx.Response(200, json=[
+            {"id": "1", "activity_type": "DIV", "symbol": "V", "date": "2026-12-01", "net_amount": "1.34"},
+            {"id": "2", "activity_type": "DIVNRA", "symbol": "V", "date": "2026-12-01", "net_amount": "-0.20"}])
+
+    divs = AlpacaBroker("PKTEST", "s", transport=httpx.MockTransport(handler)).get_dividends(dt.date(2026, 1, 1),
+                                                                                          dt.date(2026, 12, 31))
+    assert len(divs) == 1 and divs[0].gross == D("1.34") and divs[0].withheld == D("0.20")

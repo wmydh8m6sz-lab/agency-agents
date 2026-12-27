@@ -84,6 +84,10 @@ class Broker(abc.ABC):
         """Wszystkie wykonania (także stop-loss/take-profit u brokera) jako lista audit.tax.Fill."""
         raise BrokerError("Historia transakcji nieobsługiwana u tego brokera")
 
+    def get_dividends(self, start: dt.date, end: dt.date) -> list:
+        """Dywidendy jako lista audit.tax.Dividend (brutto i podatek pobrany u źródła)."""
+        raise BrokerError("Historia dywidend nieobsługiwana u tego brokera")
+
     def healthcheck(self) -> bool:
         try:
             self.get_account()

@@ -6,7 +6,8 @@ Zasady (art. 11a i 30b ustawy o PIT):
 - koszt sprzedanych akcji metodą FIFO, w złotych po kursach z dni zakupów (każda partia osobno),
 - przychód = wartość sprzedaży; koszty = koszt zakupu sprzedanych akcji + prowizje (zakupu i sprzedaży),
 - podatek 19% od dochodu (podstawa i podatek zaokrąglane do pełnych złotych).
-Dywidendy (osobna pozycja PIT-38/PIT-36) nie są tu ujęte. Zestawienie jest pomocą — sprawdź je
+Dywidendy: osobne zestawienie (część G PIT-38) — 19% od dywidendy brutto minus podatek pobrany w USA,
+odliczany najwyżej do stawki z umowy PL–USA (15% przy złożonym W-8BEN). Zestawienie jest pomocą — sprawdź je
 z dokumentami od brokera (np. raport roczny) przed złożeniem zeznania.
 """
 
@@ -76,6 +77,40 @@ def pit38(fills: list[Fill], year: int, rate_before: Callable[[str, dt.date], tu
             "note": "Kursy NBP z dnia roboczego przed transakcją, FIFO. Bez dywidend. Sprawdź z raportem brokera."}
 
 
+@dataclass(frozen=True)
+class Dividend:
+    date: dt.date
+    symbol: str
+    gross: Decimal           # dywidenda brutto (dodatnia)
+    withheld: Decimal = Decimal(0)  # podatek pobrany za granicą (dodatni)
+    currency: str = "USD"
+
+
+TREATY_WHT = {"USD": Decimal("0.15")}
+
+
+def dividends_pl(divs: list[Dividend], year: int,
+                 rate_before: Callable[[str, dt.date], tuple[Decimal, dt.date]]) -> dict:
+    rows = []
+    for d in sorted(divs, key=lambda x: x.date):
+        if d.date.year != year:
+            continue
+        rate, rdate = (Decimal(1), d.date) if d.currency == "PLN" else rate_before(d.currency, d.date)
+        gross, wht = d.gross * rate, d.withheld * rate
+        credit = min(wht, gross * TREATY_WHT.get(d.currency, TAX_RATE))
+        rows.append({"date": d.date.isoformat(), "symbol": d.symbol, "currency": d.currency, "nbp_rate": str(rate),
+                     "nbp_table_date": rdate.isoformat(), "gross_pln": str(_pln(gross)), "withheld_pln": str(_pln(wht)),
+                     "credit_pln": str(_pln(credit))})
+    g = sum((Decimal(r["gross_pln"]) for r in rows), Decimal(0))
+    c = sum((Decimal(r["credit_pln"]) for r in rows), Decimal(0))
+    w = sum((Decimal(r["withheld_pln"]) for r in rows), Decimal(0))
+    due = max(Decimal(0), (g * TAX_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) - c)
+    return {"dividends": rows, "gross_pln": str(g), "withheld_pln": str(w), "credit_pln": str(c),
+            "tax_due_pln": str(due.quantize(Decimal(1), rounding=ROUND_HALF_UP)),
+            "note": ("Podatek do dopłaty w Polsce = 19% dywidendy brutto minus podatek z USA (odliczenie maks. 15% "
+                     "przy W-8BEN). Gdy w USA pobrano więcej (np. 30% bez W-8BEN), nadwyżki nie odliczysz w PIT.")}
+
+
 def nbp_rate_lookup(start: dt.date, end: dt.date):
     """Zwraca funkcję rate_before na podstawie szeregów NBP (pobieranych raz na walutę)."""
     from ..data.public import nbp_series
@@ -99,4 +134,10 @@ def to_csv(rep: dict) -> str:
     lines = [";".join(cols)] + [";".join(r[c] for c in cols) for r in rep["sales"]]
     lines += ["", f"RAZEM przychód;{rep['income_pln']}", f"RAZEM koszty;{rep['costs_pln']}",
               f"Dochód (strata);{rep['gain_pln']}", f"Podatek 19% (szacunek);{rep['tax_19pct_pln']}"]
+    div = rep.get("dividends")
+    if div:
+        dc = ["date", "symbol", "currency", "nbp_rate", "nbp_table_date", "gross_pln", "withheld_pln", "credit_pln"]
+        lines += ["", "DYWIDENDY", ";".join(dc)] + [";".join(r[c] for c in dc) for r in div["dividends"]]
+        lines += [f"RAZEM dywidendy brutto;{div['gross_pln']}", f"Podatek pobrany w USA;{div['withheld_pln']}",
+                  f"Do dopłaty w Polsce (szacunek);{div['tax_due_pln']}"]
     return "\n".join(lines) + "\n"

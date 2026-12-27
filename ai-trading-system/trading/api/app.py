@@ -482,7 +482,9 @@ def tax_report(year: int, user: str = Depends(auth.current_user), s: Session = D
     try:
         broker = make_broker(st, s, mode if mode.is_live else TradingMode.PAPER, quotes())
         start, end = dt.date(2015, 1, 1), min(dt.date(year, 12, 31), utcnow().date())
-        rep = tax.pit38(broker.get_fills(start, end), year, tax.nbp_rate_lookup(start, end))
+        rates = tax.nbp_rate_lookup(start, end)
+        rep = tax.pit38(broker.get_fills(start, end), year, rates)
+        rep["dividends"] = tax.dividends_pl(broker.get_dividends(dt.date(year, 1, 1), end), year, rates)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(503, f"Nie udało się przygotować zestawienia: {describe_error(e)}") from e
     rep["account"] = "RZECZYWISTE" if broker.is_live else "TESTOWE (paper) — bez znaczenia podatkowego"

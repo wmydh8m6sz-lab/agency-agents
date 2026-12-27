@@ -117,6 +117,9 @@ class PaperBroker(Broker):
                                     Decimal(o.get("commission", "0")), self.currency))
         return out
 
+    def get_dividends(self, start, end) -> list:
+        return []  # symulator nie nalicza dywidend
+
     def protective_stop(self, symbol: str) -> dict | None:
         with self._sf() as s:
             for cid, o in self._state(s)["orders"].items():

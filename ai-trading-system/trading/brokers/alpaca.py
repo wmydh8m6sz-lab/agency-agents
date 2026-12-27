@@ -172,6 +172,34 @@ class AlpacaBroker(Broker):
             token = page[-1]["id"]
         raise BrokerError("Alpaca activities: zbyt wiele stron")
 
+    def get_dividends(self, start, end) -> list:
+        """DIV = dywidenda, DIVNRA = podatek u źródła dla nierezydenta (kwota ujemna). Łączone po (spółka, dzień)."""
+        import datetime as dt
+
+        from ..audit.tax import Dividend
+
+        agg: dict[tuple[str, str], list[Decimal]] = {}
+        token = None
+        for _ in range(100):
+            params = {"activity_types": "DIV,DIVNRA", "after": f"{start - dt.timedelta(days=1)}",
+                      "until": f"{end}", "direction": "asc", "page_size": 100, **({"page_token": token} if token else {})}
+            r = self._req("GET", "/v2/account/activities", params=params)
+            if r.status_code != 200:
+                raise BrokerError(f"Alpaca activities HTTP {r.status_code}", retryable=True)
+            page = r.json()
+            for a in page:
+                key = (a.get("symbol", "?"), a.get("date", "")[:10])
+                v = agg.setdefault(key, [Decimal(0), Decimal(0)])
+                amt = Decimal(str(a.get("net_amount", "0")))
+                if a.get("activity_type") == "DIVNRA":
+                    v[1] += -amt
+                else:
+                    v[0] += amt
+            if len(page) < 100:
+                break
+            token = page[-1]["id"]
+        return [Dividend(dt.date.fromisoformat(d), sym, g, w) for (sym, d), (g, w) in agg.items() if d]
+
     def protective_stop(self, symbol: str) -> dict | None:
         r = self._req("GET", "/v2/orders", params={"status": "open", "symbols": symbol, "nested": "true", "limit": 100})
         if r.status_code != 200:
