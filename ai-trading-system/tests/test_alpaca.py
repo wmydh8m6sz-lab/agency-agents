@@ -119,3 +119,26 @@ def test_margin_classification_is_hardened_not_treated_as_leverage():
     fake = FakeAlpaca()
     acct = broker(fake).get_account()
     assert acct.margin_enabled is False and fake.config["max_margin_multiplier"] == "1"
+
+
+def test_protective_stop_found_in_bracket_legs_and_moved():
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.method == "GET" and req.url.path == "/v2/orders":
+            assert req.url.params["nested"] == "true" and req.url.params["symbols"] == "V"
+            return httpx.Response(200, json=[{"id": "p1", "type": "limit", "side": "buy", "status": "filled",
+                                              "legs": [{"id": "tp", "type": "limit", "side": "sell", "status": "new",
+                                                        "qty": "2", "limit_price": "552"},
+                                                       {"id": "sl", "type": "stop", "side": "sell", "status": "held",
+                                                        "qty": "2", "stop_price": "424.27"}]}])
+        if req.method == "PATCH" and req.url.path == "/v2/orders/sl":
+            seen.update(json.loads(req.content))
+            return httpx.Response(200, json={"id": "sl2"})
+        return httpx.Response(404, json={})
+
+    b = AlpacaBroker("PKTEST", "s", transport=httpx.MockTransport(handler))
+    st = b.protective_stop("V")
+    assert st == {"id": "sl", "stop": Decimal("424.27"), "qty": Decimal(2)}
+    b.move_stop("sl", Decimal("445.10"))
+    assert seen == {"stop_price": "445.10"}

@@ -71,6 +71,14 @@ class Broker(abc.ABC):
                 n += 1
         return n
 
+    # -- stop-loss ochronny (podciąganie za zyskiem) ---------------------------
+    def protective_stop(self, symbol: str) -> dict | None:
+        """{"id", "stop": Decimal, "qty": Decimal} aktywnego stop-lossa sprzedaży albo None (nieobsługiwane)."""
+        return None
+
+    def move_stop(self, stop_id: str, new_stop: Decimal) -> None:
+        raise BrokerError("Przestawianie stop-lossa nieobsługiwane u tego brokera")
+
     def healthcheck(self) -> bool:
         try:
             self.get_account()

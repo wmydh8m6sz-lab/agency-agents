@@ -168,6 +168,40 @@ def _big_moves(s, st, q, snap) -> None:
     set_state(s, "big_move_alerts", sent)
 
 
+def trail_stops(s, st, b) -> list[str]:
+    """Po sesji: podciąga stop-lossy posiadanych pozycji za zyskiem (nigdy w dół)."""
+    from ..data import indicators as ind_mod
+    from ..db import Proposal
+    from ..execution.trailing import proposed_stop
+
+    if rstate.kill_switch_active(s, st):
+        return []
+    done, hist = [], history_provider(st)
+    for sym, pos in build_snapshot(s, b).positions.items():
+        try:
+            cur = b.protective_stop(sym)
+            buy = s.query(Proposal).filter(Proposal.symbol == sym, Proposal.action == "BUY",
+                                           Proposal.status == "EXECUTED").order_by(Proposal.id.desc()).first()
+            if not cur or not buy or not buy.stop_loss:
+                continue
+            start = buy.created_at.date()
+            bars = hist.get_daily_bars(sym, start - dt.timedelta(days=60), dt.datetime.now(NY).date())
+            atr = Decimal(str(ind_mod.summarize(bars).get("atr14") or 0))
+            since = bars[bars.index >= pd.Timestamp(start)]
+            new, why = proposed_stop(pos.avg_price, Decimal(str(buy.stop_loss)), cur["stop"], since, atr)
+            if new is None:
+                continue
+            b.move_stop(cur["id"], new)
+            audit(s, "system:trailing", "STOP_RAISED", {"symbol": sym, "from": str(cur["stop"]), "to": str(new), "why": why})
+            notify(f"Stop-loss podniesiony: {sym}", f"{cur['stop']} → {new} ({why}).")
+            done.append(f"{sym}:{cur['stop']}->{new}")
+        except Exception as e:  # noqa: BLE001 — pojedyncza pozycja nie zatrzymuje raportu
+            log.warning("%s: podciąganie stopu nieudane (%s)", sym, describe_error(e))
+            audit(s, "system:trailing", "STOP_RAISE_FAILED", {"symbol": sym, "error": describe_error(e)})
+    s.commit()
+    return done
+
+
 @job("heartbeat")
 def heartbeat(s, st):
     set_state(s, "heartbeat", {"at": utcnow().isoformat(), "holder": HOLDER})
@@ -267,6 +301,7 @@ def daily_report(s, st):
         return f"pominięto: giełda zamknięta ({why})"
     rep = run_review(s, st, 1)
     mode, q, b = _ctx(s, st)
+    trail_stops(s, st, b)
     snap = build_snapshot(s, b)
     pnl = float(snap.equity / snap.equity_start_of_day - 1)
     extra = ""

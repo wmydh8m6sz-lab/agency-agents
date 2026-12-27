@@ -100,6 +100,21 @@ class PaperBroker(Broker):
                 set_state(s, "paper_account", st)
                 s.commit()
 
+    def protective_stop(self, symbol: str) -> dict | None:
+        with self._sf() as s:
+            for cid, o in self._state(s)["orders"].items():
+                if (o["symbol"] == symbol and o["side"] == "SELL" and o["type"] == "stop"
+                        and o["status"] == "SUBMITTED"):
+                    return {"id": cid, "stop": Decimal(o["stop"]), "qty": Decimal(o["qty"])}
+        return None
+
+    def move_stop(self, stop_id: str, new_stop: Decimal) -> None:
+        with self._sf() as s:
+            st = self._state(s)
+            st["orders"][stop_id]["stop"] = str(new_stop)
+            set_state(s, "paper_account", st)
+            s.commit()
+
     def process_resting(self) -> list[str]:
         """Sprawdza oczekujące zlecenia (limit, stop-loss, take-profit). Zwraca wypełnione."""
         filled = []

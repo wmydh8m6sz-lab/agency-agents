@@ -150,6 +150,22 @@ class AlpacaBroker(Broker):
             commission=Decimal(str(o.get("commission") or "0")),
         )
 
+    def protective_stop(self, symbol: str) -> dict | None:
+        r = self._req("GET", "/v2/orders", params={"status": "open", "symbols": symbol, "nested": "true", "limit": 100})
+        if r.status_code != 200:
+            raise BrokerError(f"Alpaca orders HTTP {r.status_code}", retryable=True)
+        for o in r.json():
+            for x in [o, *(o.get("legs") or [])]:
+                if (x.get("type") == "stop" and x.get("side") == "sell" and x.get("stop_price")
+                        and x.get("status") in ("new", "held", "accepted", "pending_new")):
+                    return {"id": x["id"], "stop": Decimal(x["stop_price"]), "qty": Decimal(x["qty"])}
+        return None
+
+    def move_stop(self, stop_id: str, new_stop: Decimal) -> None:
+        r = self._req("PATCH", f"/v2/orders/{stop_id}", json={"stop_price": str(new_stop)})
+        if r.status_code != 200:
+            raise BrokerError(f"Alpaca: przestawienie stop-lossa odrzucone (HTTP {r.status_code}: {r.text[:150]})")
+
     def get_order(self, client_order_id: str) -> BrokerOrder | None:
         r = self._req("GET", "/v2/orders:by_client_order_id", params={"client_order_id": client_order_id})
         if r.status_code == 404:
