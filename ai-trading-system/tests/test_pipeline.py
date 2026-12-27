@@ -333,3 +333,36 @@ def test_llm_slots_pace_the_monthly_budget(env, s, monkeypatch):
     assert p._llm_slots(as_of, 3) == 2  # 54 / 19 / 1,2 ≈ 2,4
     monkeypatch.setattr(llm_mod, "month_spend", lambda sess: 50.0)
     assert p._llm_slots(as_of, 3) == 1  # mało budżetu: minimum 1
+
+
+def test_technical_analyst_payload_is_blind():
+    from trading.agents.pipeline import _blind
+
+    base = {"as_of": "2026-12-28", "symbol": "AAPL", "instrument": {"asset_class": "us_equity", "sector": "Technology",
+                                                                    "name": "Apple"}}
+    ind = {"price": 250.0, "sma200": 225.0, "px_vs_sma200": 0.111, "high_52w": 260.0, "rsi14": 61.0, "atr14": 5.0}
+    out = _blind(base, ind)
+    text = str(out)
+    assert "AAPL" not in text and "Apple" not in text and "Technology" not in text
+    assert out["indicators"]["price"] == 100 and out["indicators"]["sma200"] == 90
+    assert out["indicators"]["px_vs_sma200"] == 0.111 and out["indicators"]["rsi14"] == 61.0
+
+
+def test_cio_second_opinion_must_agree(env, s, monkeypatch):
+    monkeypatch.setattr(env, "llm_enabled", True)
+    h, q, b = _setup(env, s)
+
+    class Split(FakeClient):  # pierwszy CIO: KUP, drugi: TRZYMAJ
+        def parse(self, **kw):
+            if kw["output_format"] is schemas.CIODecision:
+                n = sum(c["output_format"] is schemas.CIODecision for c in self.calls)
+                self.cio_action = "BUY" if n == 0 else "HOLD"
+            return super().parse(**kw)
+
+    fc = Split()
+    prop = DecisionPipeline(s, env, b, q, h, llm=LLM(env, s, client=fc), sources=FakeSources()).analyze("AAPL")
+    assert sum(c["output_format"] is schemas.CIODecision for c in fc.calls) == 2
+    assert prop.action == "HOLD" and "Druga opinia CIO" in prop.rationale
+    assert prop.opinions["cio_second_opinion"]["action"] == "HOLD"
+    tech = [c for c in fc.calls if "INSTRUMENT_X" in c["messages"][0]["content"]]
+    assert len(tech) == 1 and "AAPL" not in tech[0]["messages"][0]["content"]

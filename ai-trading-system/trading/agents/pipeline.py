@@ -62,6 +62,21 @@ ASSET_NOTES = {
 }
 
 
+def _blind(base: dict, ind: dict) -> dict:
+    """Analityk techniczny widzi tylko wykres w liczbach — bez nazwy spółki i sektora. Model nie może
+    wtedy „pamiętać” historii znanej spółki z czasu nauki; ceny są przeliczone na indeks (ostatnia = 100)."""
+    px = ind.get("price") or 1.0
+    price_keys = {"price", "live_price", "high_52w", "low_52w", "atr14", "macd", "macd_signal", "macd_hist"}
+    price_keys |= {k for k in ind if k.startswith("sma") and k[3:].isdigit()}
+    scaled = {k: (round(v / px * 100, 4) if k in price_keys and isinstance(v, int | float) else v) for k, v in ind.items()}
+    return {"as_of": base["as_of"], "symbol": "INSTRUMENT_X",
+            "instrument": {"asset_class": base["instrument"]["asset_class"],
+                           "asset_type": {"Gold": "złoto", "Bonds": "obligacje skarbowe"}.get(
+                               base["instrument"].get("sector"), "akcje")},
+            "note": "Instrument zanonimizowany; poziomy cen jako indeks (ostatnie zamknięcie = 100).",
+            "indicators": scaled}
+
+
 def _scale(inst, ind: dict) -> float:
     return ind_mod.vol_scale(ind) if inst is not None and inst.sector in ASSET_NOTES else 1.0
 
@@ -215,7 +230,7 @@ class DecisionPipeline:
             "fundamental-analyst", AnalystReport, {**base, "fundamentals": fund, "price": ind["price"]},
             lambda: quant.fundamental(fund), effort="low")
         reports["technical"], modes["technical"] = self._agent(
-            "technical-analyst", AnalystReport, {**base, "indicators": ind}, lambda: quant.technical(ind, qscore), effort="low")
+            "technical-analyst", AnalystReport, _blind(base, ind), lambda: quant.technical(ind, qscore), effort="low")
         if news:
             reports["news"], modes["news"] = self._agent(
                 "news-analyst", AnalystReport, base, lambda: quant.neutral("wiadomości", "LLM niedostępny"),
@@ -334,14 +349,26 @@ class DecisionPipeline:
             record = {"available": False, "reason": type(e).__name__}
         cio_fallback = lambda: quant.cio(qscore * 0.6 + reports["fundamental"].stance * 0.4 if fund.get("available") else qscore,  # noqa: E731
                                          held is not None, risk_veto, macro.stance)
-        cio, cio_mode = self._agent("chief-investment-officer", CIODecision,
-                                    {**base, "reports": rep_payload["reports"], "macro": macro.model_dump(),
-                                     "bull": bull.model_dump(), "bear": bear.model_dump(), "risk_assessment": risk.model_dump(),
-                                     "trade_plan": trade_plan, "track_record": record,
-                                     "engine_approved": engine_ok, "portfolio_assessment": pm.model_dump(),
-                                     "position": {"held": bool(held), "qty": str(held.quantity) if held else "0"},
-                                     "proposed_action": side.value, "mode": mode.value},
-                                    cio_fallback, effort="medium")
+        cio_payload = {**base, "reports": rep_payload["reports"], "macro": macro.model_dump(),
+                       "bull": bull.model_dump(), "bear": bear.model_dump(), "risk_assessment": risk.model_dump(),
+                       "trade_plan": trade_plan, "track_record": record,
+                       "engine_approved": engine_ok, "portfolio_assessment": pm.model_dump(),
+                       "position": {"held": bool(held), "qty": str(held.quantity) if held else "0"},
+                       "proposed_action": side.value, "mode": mode.value}
+        cio, cio_mode = self._agent("chief-investment-officer", CIODecision, cio_payload, cio_fallback, effort="medium")
+        second = None
+        if cio_mode == "llm" and cio.action == "BUY":
+            # Druga, niezależna opinia CIO: kupujemy tylko, gdy obie są zgodne (mniej przypadkowych zakupów).
+            second, mode2 = self._agent("chief-investment-officer", CIODecision, cio_payload,
+                                        lambda: cio, effort="medium")
+            if mode2 == "llm" and second.action != "BUY":
+                cio = cio.model_copy(update={
+                    "action": "HOLD", "confidence": min(cio.confidence, second.confidence),
+                    "rationale": cio.rationale + f" [Druga opinia CIO: {second.action} — brak zgody, więc TRZYMAJ. "
+                                                 f"{second.rationale[:300]}]"})
+            elif mode2 == "llm":
+                cio = cio.model_copy(update={"confidence": round(min(cio.confidence, second.confidence), 2),
+                                             "quantity_fraction": min(cio.quantity_fraction, second.quantity_fraction)})
         if cio_mode == "llm":
             # Decyzja „w cieniu”: co zrobiłyby same reguły ilościowe (bez żadnego wkładu LLM).
             raw_macro = get_state(s, f"macro_raw_{as_of.isoformat()}")
@@ -390,6 +417,7 @@ class DecisionPipeline:
             "analysts": {k: v.model_dump() for k, v in reports.items()}, "analyst_modes": modes,
             "macro": macro.model_dump(), "bull": bull.model_dump(), "bear": bear.model_dump(),
             "risk_manager": risk.model_dump(), "portfolio_manager": pm.model_dump(), "cio": cio.model_dump(),
+            **({"cio_second_opinion": second.model_dump()} if second is not None else {}),
             "cio_mode": cio_mode, "indicators": ind, "quant_score": qscore, "ref_price": float(px),
         }
         prop.risk_decision = engine.to_dict() if engine else {}
@@ -498,9 +526,14 @@ class DecisionPipeline:
         while d.month == as_of.month:
             sessions += market_calendar.is_trading_day(d)
             d += dt.timedelta(days=1)
+        from ..db import LLMUsage
+
         since = utcnow() - dt.timedelta(days=30)
-        avg = self.s.execute(select(func.avg(Proposal.llm_cost_usd)).where(
-            Proposal.created_at >= since, Proposal.llm_cost_usd > 0)).scalar() or 1.2
+        cost = self.s.execute(select(func.coalesce(func.sum(LLMUsage.cost_usd), 0.0)).where(
+            LLMUsage.ts >= since, LLMUsage.agent.not_in(["macroeconomic-analyst", "auditor"]))).scalar() or 0.0
+        n = sum(1 for op in self.s.execute(select(Proposal.opinions).where(Proposal.created_at >= since)).scalars()
+                if (op or {}).get("cio_mode") == "llm")
+        avg = cost / n if n >= 3 and cost > 0 else 1.2  # średni koszt jednej pełnej analizy spółki
         return int(max(1, min(cap, left / max(sessions, 1) / float(avg))))
 
     def _fomc(self) -> list[dt.date]:

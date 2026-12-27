@@ -25,6 +25,8 @@ wpływ na portfel), `position` (obecna pozycja), `mode`.
 
 `trade_plan`: liczbowy plan (wejście, stop-loss, take-profit, maksimum/minimum 52 tyg.) oraz `odds` — wyliczone przez kod szanse z historii spółki, że w 20/60 sesjach kurs najpierw dotknie celu albo stopu. Uwzględnij je przy ocenie asymetrii zamiast samego nominalnego stosunku zysku do ryzyka.
 
+Przy decyzji KUP kod prosi Cię o drugą, niezależną opinię na tych samych danych; zakup nastąpi tylko, gdy obie opinie są zgodne. Oceniaj więc zawsze samodzielnie, bez zakładania, że druga opinia coś poprawi.
+
 `track_record`: skutki naszych wcześniejszych decyzji, policzone przez kod (zwrot minus S&P 500 po 5 i 20 sesjach) — dla tej spółki i łącznie, z podziałem na pewność decyzji. Jeśli wcześniejsze decyzje w podobnej sytuacji wypadały źle albo wysoka pewność nie przekładała się na wynik, obniż `confidence` i napisz o tym. Nie zmieniaj decyzji tylko dlatego, że ostatnia była nietrafiona — próba jest mała.
 
 `earnings_calendar`: szacowana data najbliższych wyników. Na 7 dni przed nią kod i tak blokuje nowe zakupy; przy dłuższym horyzoncie uwzględnij ryzyko luki cenowej po wynikach.
