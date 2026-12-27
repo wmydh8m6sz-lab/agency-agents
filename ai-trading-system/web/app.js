@@ -470,3 +470,13 @@ async function boot() {
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderCharts, 200); });
 }
 boot();
+
+// Zestawienie PIT-38: link do pliku CSV dla wybranego roku (sesja panelu w ciasteczku).
+(() => {
+  const y = document.getElementById("tax-year"), a = document.getElementById("tax-link");
+  if (!y || !a) return;
+  const set = () => { a.href = `/api/tax/${encodeURIComponent(y.value)}?fmt=csv`; };
+  y.value = new Date().getFullYear();
+  y.addEventListener("input", set);
+  set();
+})();

@@ -131,3 +131,42 @@ def readiness_text(r: dict) -> str:
     head = ("Gotowość do handlu rzeczywistym: kryteria spełnione — decyzja należy wyłącznie do Ciebie."
             if r["ready"] else "Gotowość do handlu rzeczywistym: jeszcze nie.")
     return head + "\n" + "\n".join(lines)
+
+
+def closed_trades(fills: list) -> dict:
+    """Statystyki zamkniętych transakcji (FIFO, w walucie instrumentu): trafność, średni wynik,
+    współczynnik zysku (suma zysków / suma strat). Obejmuje wyjścia przez stop-loss i cel u brokera."""
+    from collections import deque
+
+    lots: dict[str, deque] = {}
+    res = []
+    for f in sorted(fills, key=lambda x: x.ts):
+        if f.side == "BUY":
+            lots.setdefault(f.symbol, deque()).append([f.qty, f.price])
+            continue
+        q, cost = f.qty, 0.0
+        book = lots.get(f.symbol, deque())
+        while q > 0 and book:
+            take = min(q, book[0][0])
+            cost += float(take * book[0][1])
+            book[0][0] -= take
+            q -= take
+            if book[0][0] == 0:
+                book.popleft()
+        if cost:
+            res.append({"symbol": f.symbol, "date": f.ts.date().isoformat(),
+                        "pnl": float(f.qty * f.price) - cost, "ret": float(f.qty * f.price) / cost - 1})
+    wins = [r for r in res if r["pnl"] > 0]
+    gross_win = sum(r["pnl"] for r in wins)
+    gross_loss = -sum(r["pnl"] for r in res if r["pnl"] <= 0)
+    return {"closed": len(res), "win_rate": round(len(wins) / len(res), 2) if res else None,
+            "avg_return": round(sum(r["ret"] for r in res) / len(res), 4) if res else None,
+            "profit_factor": round(gross_win / gross_loss, 2) if gross_loss else None, "trades": res[-10:]}
+
+
+def closed_text(c: dict) -> str:
+    if not c["closed"]:
+        return "Zamknięte transakcje: jeszcze brak."
+    pf = "—" if c["profit_factor"] is None else f"{c['profit_factor']:.2f}"
+    return (f"Zamknięte transakcje: {c['closed']}, zyskownych {c['win_rate']:.0%}, średnio {c['avg_return']:+.1%}, "
+            f"współczynnik zysku {pf} (>1 = zyski większe niż straty).")

@@ -337,6 +337,14 @@ def weekly_report(s, st):
         jtxt = journal.text(jr)
     except Exception as e:  # noqa: BLE001
         jtxt = f"Skutki decyzji: niedostępne ({type(e).__name__})."
+    try:
+        _, _, b = _ctx(s, st)
+        today = dt.datetime.now(NY).date()
+        ct = journal.closed_trades(b.get_fills(today - dt.timedelta(days=365), today))
+        audit(s, "system:review", "CLOSED_TRADES", {k: v for k, v in ct.items() if k != "trades"})
+        jtxt += "\n" + journal.closed_text(ct)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Statystyki transakcji niedostępne (%s)", describe_error(e))
     notify("Podsumowanie tygodnia", rep.summary[:600] + "\n" + ai_vs_quant_text(cmp)[:300] + "\n" + jtxt[:300])
 
 

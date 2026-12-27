@@ -142,3 +142,21 @@ def test_protective_stop_found_in_bracket_legs_and_moved():
     assert st == {"id": "sl", "stop": Decimal("424.27"), "qty": Decimal(2)}
     b.move_stop("sl", Decimal("445.10"))
     assert seen == {"stop_price": "445.10"}
+
+
+def test_get_fills_paginates_activities():
+    import datetime as dt
+
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.url.path == "/v2/account/activities/FILL"
+        calls.append(dict(req.url.params))
+        n = 100 if "page_token" not in req.url.params else 1
+        return httpx.Response(200, json=[{"id": f"a{len(calls)}-{i}", "transaction_time": "2026-12-23T15:00:01.5Z",
+                                          "symbol": "V", "side": "buy", "qty": "2", "price": "441.28"} for i in range(n)])
+
+    fills = AlpacaBroker("PKTEST", "s", transport=httpx.MockTransport(handler)).get_fills(dt.date(2026, 1, 1),
+                                                                                            dt.date(2026, 12, 31))
+    assert len(fills) == 101 and calls[1]["page_token"] == "a1-99"
+    assert fills[0].price == Decimal("441.28") and fills[0].ts.tzinfo is not None

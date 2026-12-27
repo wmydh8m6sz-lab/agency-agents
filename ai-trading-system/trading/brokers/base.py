@@ -9,6 +9,7 @@ zlecenia po kluczu idempotencji (client_order_id).
 from __future__ import annotations
 
 import abc
+import datetime as dt
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -78,6 +79,10 @@ class Broker(abc.ABC):
 
     def move_stop(self, stop_id: str, new_stop: Decimal) -> None:
         raise BrokerError("Przestawianie stop-lossa nieobsługiwane u tego brokera")
+
+    def get_fills(self, start: dt.date, end: dt.date) -> list:
+        """Wszystkie wykonania (także stop-loss/take-profit u brokera) jako lista audit.tax.Fill."""
+        raise BrokerError("Historia transakcji nieobsługiwana u tego brokera")
 
     def healthcheck(self) -> bool:
         try:

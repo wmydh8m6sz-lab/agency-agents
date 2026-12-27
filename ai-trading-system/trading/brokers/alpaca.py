@@ -150,6 +150,28 @@ class AlpacaBroker(Broker):
             commission=Decimal(str(o.get("commission") or "0")),
         )
 
+    def get_fills(self, start, end) -> list:
+        import datetime as dt
+
+        from ..audit.tax import Fill
+
+        out, token = [], None
+        for _ in range(200):  # maks. 20 000 wykonań
+            params = {"after": f"{start - dt.timedelta(days=1)}T23:59:59Z", "until": f"{end}T23:59:59Z",
+                      "direction": "asc", "page_size": 100, **({"page_token": token} if token else {})}
+            r = self._req("GET", "/v2/account/activities/FILL", params=params)
+            if r.status_code != 200:
+                raise BrokerError(f"Alpaca activities HTTP {r.status_code}", retryable=True)
+            page = r.json()
+            for a in page:
+                ts = dt.datetime.fromisoformat(a["transaction_time"].replace("Z", "+00:00"))
+                out.append(Fill(ts, a["symbol"], "BUY" if a["side"] == "buy" else "SELL",
+                                Decimal(a["qty"]), Decimal(a["price"]), Decimal(0), "USD"))
+            if len(page) < 100:
+                return out
+            token = page[-1]["id"]
+        raise BrokerError("Alpaca activities: zbyt wiele stron")
+
     def protective_stop(self, symbol: str) -> dict | None:
         r = self._req("GET", "/v2/orders", params={"status": "open", "symbols": symbol, "nested": "true", "limit": 100})
         if r.status_code != 200:

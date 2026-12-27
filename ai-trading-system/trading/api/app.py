@@ -470,6 +470,30 @@ def analyze(body: AnalyzeIn, user: str = Depends(auth.current_user)):
 
 
 # ---------------------------------------------------------- raporty ----------
+@app.get("/api/tax/{year}")
+def tax_report(year: int, user: str = Depends(auth.current_user), s: Session = Depends(db), fmt: str = "json"):
+    """Zestawienie do PIT-38 (FIFO, kursy NBP z dnia przed transakcją). Dla konta testowego — tylko podgląd."""
+    from ..audit import tax
+
+    if not 2000 <= year <= utcnow().year:
+        raise HTTPException(400, "Niepoprawny rok")
+    st = get_settings()
+    mode = rstate.current_mode(s)
+    try:
+        broker = make_broker(st, s, mode if mode.is_live else TradingMode.PAPER, quotes())
+        start, end = dt.date(2015, 1, 1), min(dt.date(year, 12, 31), utcnow().date())
+        rep = tax.pit38(broker.get_fills(start, end), year, tax.nbp_rate_lookup(start, end))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(503, f"Nie udało się przygotować zestawienia: {describe_error(e)}") from e
+    rep["account"] = "RZECZYWISTE" if broker.is_live else "TESTOWE (paper) — bez znaczenia podatkowego"
+    audit(s, f"user:{user}", "TAX_REPORT_VIEWED", {"year": year, "sales": len(rep["sales"])})
+    s.commit()
+    if fmt == "csv":
+        return Response(tax.to_csv(rep), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="pit38-{year}.csv"'})
+    return rep
+
+
 @app.get("/api/universe")
 def universe(user: str = Depends(auth.current_user)):
     return list(load_universe(get_settings().universe_file))

@@ -156,6 +156,11 @@
           <p class="tiny">Skala logarytmiczna. Wartość 1 = kapitał początkowy. Szczegóły: docs/06-backtest-raport.md</p>
         </div>
         <div class="card"><h2>Wskaźniki</h2><div class="table-wrap" id="bt-table"></div></div>
+        <div class="card"><h2>Podatki — zestawienie do PIT-38</h2>
+          <p class="small muted">Sprzedaże w danym roku przeliczone na złote po kursie NBP z dnia roboczego przed transakcją, koszt metodą FIFO, z prowizjami. Bez dywidend. Na koncie testowym tylko podgląd.</p>
+          <div class="row-flex"><label class="field">Rok<input id="tax-year" type="number" min="2020" step="1"></label>
+            <a class="btn" id="tax-link" href="#" download>Pobierz CSV</a></div>
+        </div>
       </section>
 
       <section class="view hidden" id="view-settings">

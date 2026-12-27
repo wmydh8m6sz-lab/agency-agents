@@ -100,6 +100,23 @@ class PaperBroker(Broker):
                 set_state(s, "paper_account", st)
                 s.commit()
 
+    def get_fills(self, start, end) -> list:
+        import datetime as dt
+
+        from ..audit.tax import Fill
+
+        out = []
+        with self._sf() as s:
+            for o in self._state(s)["orders"].values():
+                if o["status"] != "FILLED" or not o.get("filled_at"):
+                    continue
+                ts = dt.datetime.fromisoformat(o["filled_at"])
+                ts = ts if ts.tzinfo else ts.replace(tzinfo=dt.UTC)
+                if start <= ts.date() <= end:
+                    out.append(Fill(ts, o["symbol"], o["side"], Decimal(o["filled_qty"]), Decimal(o["avg_fill_price"]),
+                                    Decimal(o.get("commission", "0")), self.currency))
+        return out
+
     def protective_stop(self, symbol: str) -> dict | None:
         with self._sf() as s:
             for cid, o in self._state(s)["orders"].items():
