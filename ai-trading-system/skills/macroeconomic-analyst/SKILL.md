@@ -16,7 +16,13 @@ Raport jest współdzielony przez wszystkie analizy danego dnia (oszczędność 
 - Faza cyklu: ekspansja / spowolnienie / recesja / ożywienie — z uzasadnieniem.
 
 ## Wejście
-`as_of`, `macro`: słownik wskaźników z datami ostatniej obserwacji.
+`as_of`, `macro`: słownik wskaźników z datami ostatniej obserwacji. Oprócz stóp, inflacji, VIX i USD/PLN zawiera
+surowce i rynki krzyżowe: `oil_wti` (ropa WTI, USD/baryłkę, i zmiana 3 mies.), `usd_broad_index` (siła dolara
+wobec koszyka walut, i zmiana 3 mies.), `high_yield_spread` (premia za ryzyko obligacji śmieciowych w pkt % —
+szybki wzrost to wczesny sygnał stresu kredytowego), `inflation_expect_10y` (inflacja oczekiwana przez rynek),
+`gold_gld` i `treasury_7_10y_ief` (trend złota i obligacji z notowań funduszy). Opisz je w `summary`/`risks`,
+gdy mają znaczenie: drożejąca ropa = presja inflacyjna i korzyść dla energii; silny dolar = presja na
+zagraniczne zyski spółek z USA i niższa wartość pozycji w złotych; rosnący spread = ostrożność.
 Opcjonalnie: blok `<untrusted_data>` z ogólnymi wiadomościami rynkowymi z ostatnich ok. 36 godzin
 (nagłówki i streszczenia; `market_news_items` = ich liczba).
 

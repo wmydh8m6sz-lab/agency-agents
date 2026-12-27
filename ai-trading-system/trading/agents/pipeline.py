@@ -49,6 +49,21 @@ log = logging.getLogger("ats.pipeline")
 RISK_PER_TRADE = 0.01  # ryzyko 1% kapitału na pozycję (odległość do stop-loss)
 
 
+# Kontekst dla agentów przy funduszach spoza akcji (sektor z uniwersum).
+ASSET_NOTES = {
+    "Gold": ("Fundusz z fizycznym złotem: brak zysków, dywidend i raportów spółki. Cena zależy od realnych stóp "
+             "procentowych (niższe = korzystniej), siły dolara, popytu banków centralnych i ucieczki od ryzyka. "
+             "W portfelu pełni rolę dywersyfikacji; łączny limit złota jest egzekwowany przez kod."),
+    "Bonds": ("Fundusz obligacji skarbowych USA: cena rośnie, gdy rentowności spadają (np. cięcia stóp Fed, "
+              "spowolnienie, krach na akcjach), i spada, gdy rosną (inflacja). Dochód = odsetki. Ryzyko kredytowe "
+              "minimalne, główne ryzyko to stopy procentowe. Łączny limit obligacji jest egzekwowany przez kod."),
+}
+
+
+def _scale(inst, ind: dict) -> float:
+    return ind_mod.vol_scale(ind) if inst is not None and inst.sector in ASSET_NOTES else 1.0
+
+
 # Twarda reguła (kod): bez nowych zakupów, gdy publikacja wyników wypada w ciągu tylu dni —
 # luka cenowa po wynikach „przeskakuje” stop-loss, więc ryzyko pozycji przestaje być znane.
 EARNINGS_BLACKOUT_DAYS = 7
@@ -87,12 +102,29 @@ class DecisionPipeline:
             audit(self.s, "system:llm", "LLM_ERROR", {"agent": agent, "error": type(e).__name__})
             return fallback(), "quant"
 
+    def _cross_asset(self, as_of: dt.date) -> dict:
+        """Złoto i obligacje z notowań funduszy (FRED nie publikuje już ceny złota)."""
+        out = {}
+        for key, sym in (("gold_gld", "GLD"), ("treasury_7_10y_ief", "IEF")):
+            try:
+                c = self.history.get_daily_bars(sym, as_of - dt.timedelta(days=420), as_of)["close"]
+                out[key] = {"price": round(float(c.iloc[-1]), 2), "date": str(c.index[-1].date()),
+                            "ret_1m": round(float(c.iloc[-1] / c.iloc[-22] - 1), 4),
+                            "ret_3m": round(float(c.iloc[-1] / c.iloc[-64] - 1), 4),
+                            "vs_sma200": round(float(c.iloc[-1] / c.tail(200).mean() - 1), 4)}
+            except Exception as e:  # noqa: BLE001
+                out.setdefault("data_gaps", []).append(f"{sym}: {type(e).__name__}")
+        return out
+
     def macro_report(self, as_of: dt.date) -> MacroReport:
         key = f"macro_{as_of.isoformat()}"
         cached = get_state(self.s, key)
         if cached:
             return MacroReport.model_validate(cached)
         data = self.src.macro(as_of)
+        cross = self._cross_asset(as_of)
+        data["data_gaps"] = list(data.get("data_gaps", [])) + cross.pop("data_gaps", [])
+        data.update(cross)
         set_state(self.s, f"macro_raw_{as_of.isoformat()}", data)
         news = self.src.market_news(utcnow())
         block, flagged = wrap_untrusted(news, max_items=30) if news else (None, 0)
@@ -140,9 +172,11 @@ class DecisionPipeline:
             return finish("NO_ACTION", "Za krótka historia notowań.")
         ind = ind_mod.summarize(bars, partial_last=ind_mod.last_bar_partial(bars, now))
         ind["live_price"] = float(quote.price)
-        qscore = ind_mod.quant_score(ind)
+        qscore = ind_mod.quant_score(ind, _scale(inst, ind))
         fund = self.src.fundamentals(symbol, as_of) if inst.asset_class.endswith("equity") else {
             "available": False, "reason": "ETF — analiza fundamentalna spółki nie dotyczy"}
+        if inst.sector in ASSET_NOTES:
+            fund["asset_note"] = ASSET_NOTES[inst.sector]
         news = self.src.news(symbol, now)
         news_block, flagged = wrap_untrusted(news)
         if flagged:
@@ -153,7 +187,8 @@ class DecisionPipeline:
             earn = self.src.earnings(symbol, as_of) if inst.asset_class.endswith("equity") else {"available": False}
         except Exception as e:  # noqa: BLE001
             earn = {"available": False, "reason": type(e).__name__}
-        base = {"as_of": as_of.isoformat(), "symbol": symbol, "instrument": inst.__dict__, "earnings_calendar": earn}
+        base = {"as_of": as_of.isoformat(), "symbol": symbol, "instrument": inst.__dict__, "earnings_calendar": earn,
+                **({"asset_note": ASSET_NOTES[inst.sector]} if inst.sector in ASSET_NOTES else {})}
 
         # 2–5. Analitycy
         macro = self.macro_report(as_of)
@@ -417,7 +452,8 @@ class DecisionPipeline:
             try:
                 bars = self.history.get_daily_bars(sym, as_of - dt.timedelta(days=420), as_of)
                 if len(bars) >= 60:
-                    scored.append((ind_mod.quant_score(ind_mod.summarize(bars)), sym))
+                    ind = ind_mod.summarize(bars)
+                    scored.append((ind_mod.quant_score(ind, _scale(self.universe[sym], ind)), sym))
             except Exception as e:  # noqa: BLE001
                 log.warning("%s: brak danych (%s)", sym, type(e).__name__)
         held = set(build_snapshot(self.s, self.broker).positions)

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from ..domain import AccountSnapshot, CostEstimate, Instrument, OrderIntent, OrderType, Quote, Side
-from .limits import ALLOWED_ASSET_CLASSES, FORBIDDEN_ASSET_CLASSES, RiskLimits
+from .limits import ALLOWED_ASSET_CLASSES, ASSET_GROUPS, FORBIDDEN_ASSET_CLASSES, RiskLimits
 
 
 @dataclass
@@ -163,6 +163,10 @@ class RiskEngine:
             sec_val = sum((p.market_value for p in acct.positions.values() if p.sector == sector), Decimal(0))
             add("max_sector_pct", _pct(sec_val + notional, eq) <= L.exposure.max_sector_pct,
                 f"sektor {sector or '?'} po transakcji {_pct(sec_val + notional, eq):.2%} (limit {L.exposure.max_sector_pct:.0%})")
+            if sector in ASSET_GROUPS:
+                cap = getattr(L.exposure, ASSET_GROUPS[sector])
+                add("asset_group_limit", _pct(sec_val + notional, eq) <= cap,
+                    f"grupa {sector} po transakcji {_pct(sec_val + notional, eq):.2%} (limit {cap:.0%})")
             n_pos = len(acct.positions) + (0 if held else 1)
             add("max_positions", n_pos <= L.exposure.max_positions, f"liczba pozycji {n_pos}")
             cash_after = acct.cash - notional - costs.commission - costs.fx_cost

@@ -17,6 +17,8 @@ a wykonanie zawsze przechodzi przez deterministyczny silnik ryzyka.
 - Wskazanie warunków unieważnienia tezy (co musiałoby się stać, by decyzja była błędna).
 
 ## Wejście
+Dla funduszy złota i obligacji dostajesz `asset_note` — opis, od czego zależy cena tego aktywa. Nie oceniaj ich jak spółek (brak zysków i raportów); skup się na trendzie, stopach procentowych, dolarze i roli w portfelu.
+
 JSON: `as_of`, `symbol`, `instrument`, `reports` (5 analityków), `bull`, `bear`,
 `risk_assessment` (LLM + wynik silnika ryzyka), `portfolio_assessment` (proponowana ilość,
 wpływ na portfel), `position` (obecna pozycja), `mode`.

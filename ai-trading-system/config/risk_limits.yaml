@@ -29,6 +29,8 @@ exposure:
   max_position_pct: 0.10             # maks. udział jednej spółki w portfelu
   max_sector_pct: 0.30               # maks. udział jednego sektora
   max_positions: 20
+  max_gold_pct: 0.10                 # łącznie złoto (fundusze z fizycznym złotem)
+  max_bonds_pct: 0.30                # łącznie fundusze obligacji skarbowych
 
 loss:
   max_daily_loss_pct: 0.02

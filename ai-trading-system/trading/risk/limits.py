@@ -28,6 +28,9 @@ HARD_PROHIBITIONS: dict[str, str] = {
     "withdrawals": "Wypłaty i transfery środków",
 }
 ALLOWED_ASSET_CLASSES = frozenset({"us_equity", "eu_equity", "pl_equity", "etf_ucits", "etf"})
+# Sektor w uniwersum → klucz limitu grupy (ExposureLimits). Jedna pozycja złota/obligacji
+# jest dodatkowo ograniczona przez max_position_pct jak każda inna.
+ASSET_GROUPS = {"Gold": "max_gold_pct", "Bonds": "max_bonds_pct"}
 FORBIDDEN_ASSET_CLASSES = frozenset({"crypto", "option", "future", "cfd", "forex", "warrant", "leveraged_etf"})
 
 
@@ -55,6 +58,9 @@ class ExposureLimits(BaseModel):
     max_position_pct: float = Field(gt=0, le=1)
     max_sector_pct: float = Field(gt=0, le=1)
     max_positions: int = Field(ge=1)
+    # Grupy aktywów spoza akcji (rozpoznawane po sektorze z uniwersum): sufity łącznego udziału.
+    max_gold_pct: float = Field(0.10, gt=0, le=1)
+    max_bonds_pct: float = Field(0.30, gt=0, le=1)
 
 
 class LossLimits(BaseModel):

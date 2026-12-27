@@ -16,6 +16,8 @@ Interpretujesz wskaźniki techniczne **policzone przez kod** (nie liczysz ich sa
 - Poziomy: odległość od maksimum/minimum 52 tyg.; propozycja poziomu stop-loss opartego o ATR.
 
 ## Wejście
+Dla funduszy złota i obligacji dostajesz `asset_note` — opis, od czego zależy cena tego aktywa. Nie oceniaj ich jak spółek (brak zysków i raportów); skup się na trendzie, stopach procentowych, dolarze i roli w portfelu.
+
 `as_of`, `symbol`, `indicators` (słownik wartości), `recent_bars` (ostatnie 20 sesji, skrócone).
 
 ## Wyjście (schemat `AnalystReport`)

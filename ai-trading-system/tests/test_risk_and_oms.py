@@ -255,3 +255,26 @@ def test_audit_chain_fork_from_parallel_writers_is_not_tampering(env, s):
     s.delete(s.get(AuditEvent, 4))
     s.commit()
     assert verify_chain(s) == (False, 5)
+
+
+def test_gold_group_limit(env):
+    uni = {"GLD": Instrument("GLD", "NYSEARCA", "USD", "etf", "Gold"),
+           "IAU": Instrument("IAU", "NYSEARCA", "USD", "etf", "Gold")}
+    held = {"IAU": Position("IAU", D(150), D(50), D(50), "USD", "Gold")}  # 7 500 = 7,5% z 100 000
+    q = Quote("GLD", D(200), NOW, "USD", bid=D("199.98"), ask=D("200.02"), avg_daily_volume=D(10_000_000))
+    i = OrderIntent("GLD", Side.BUY, D(7), OrderType.LIMIT, D(200), "USD", D(1400), stop_loss=D(185), take_profit=D(240),
+                    asset_class="etf")
+    eng = RiskEngine(limits(env), uni)
+    d = eng.evaluate(i, acct(cash=D(92500), positions=held), q, COSTS, NOW)  # 7,5% + 1,4% = 8,9% — OK
+    assert "asset_group_limit" not in {v.name for v in d.violations}, [v.detail for v in d.violations]
+    held["IAU"] = Position("IAU", D(180), D(50), D(50), "USD", "Gold")  # 9% + 1,4% > 10%
+    d = eng.evaluate(i, acct(cash=D(91000), positions=held), q, COSTS, NOW)
+    assert "asset_group_limit" in {v.name for v in d.violations}
+
+
+def test_vol_scale_lets_calm_assets_trend():
+    from trading.data.indicators import quant_score, vol_scale
+
+    bond = {"px_vs_sma200": 0.03, "px_vs_sma50": 0.012, "mom_12_1": 0.05, "vol60_ann": 0.06}
+    assert vol_scale(bond) == 4.0 and vol_scale({"vol60_ann": 0.4}) == 1.0
+    assert quant_score(bond, vol_scale(bond)) > 0.25 > quant_score(bond)

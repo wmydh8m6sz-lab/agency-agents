@@ -291,6 +291,13 @@ def macro_snapshot(as_of: dt.date) -> dict:
     out["nasdaq_vs_sma200"] = last("NASDAQCOM", lambda s: s.iloc[-1] / s.tail(200).mean() - 1)
     out["nasdaq_ret_3m"] = last("NASDAQCOM", lambda s: s.iloc[-1] / s.iloc[-64] - 1)
     out["unemployment"] = last("UNRATE")
+    out["oil_wti"] = last("DCOILWTICO")
+    out["oil_wti_3m_change"] = last("DCOILWTICO", lambda s: s.iloc[-1] / s.iloc[-64] - 1)
+    out["usd_broad_index"] = last("DTWEXBGS")
+    out["usd_broad_3m_change"] = last("DTWEXBGS", lambda s: s.iloc[-1] / s.iloc[-64] - 1)
+    out["high_yield_spread"] = last("BAMLH0A0HYM2")  # premia za ryzyko obligacji śmieciowych (pkt %)
+    out["high_yield_spread_3m_change"] = last("BAMLH0A0HYM2", lambda s: s.iloc[-1] - s.iloc[-64])
+    out["inflation_expect_10y"] = last("T10YIE")  # inflacja oczekiwana przez rynek (breakeven)
     try:
         fx = nbp_series("USD", as_of - dt.timedelta(days=200), as_of)
         out["usdpln"] = {"value": float(fx.iloc[-1]), "date": str(fx.index[-1].date()),

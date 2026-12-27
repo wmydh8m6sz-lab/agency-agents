@@ -15,6 +15,12 @@ instruments:
   - {symbol: V,     exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: Visa}
   - {symbol: CSPX,  exchange: LSE,    currency: USD, asset_class: etf_ucits, sector: Broad Market, name: iShares Core S&P 500 UCITS (Acc)}
   - {symbol: CNDX,  exchange: LSE,    currency: USD, asset_class: etf_ucits, sector: Broad Market, name: iShares NASDAQ 100 UCITS (Acc)}
+  # Złoto i obligacje skarbowe USA (bez dźwigni; łączne limity: risk_limits.yaml max_gold_pct / max_bonds_pct).
+  # Konto testowe (Alpaca) — fundusze z USA. Przy przejściu na IBKR z UE: odpowiedniki UCITS/ETC
+  # (złoto: IGLN, obligacje USA 7–10 lat: np. CBU7) — do weryfikacji w IBKR przed zmianą.
+  - {symbol: GLD,   exchange: NYSEARCA, currency: USD, asset_class: etf, sector: Gold,  name: SPDR Gold Shares (fizyczne złoto)}
+  - {symbol: IEI,   exchange: NASDAQ, currency: USD, asset_class: etf, sector: Bonds, name: iShares 3-7 Year Treasury Bond}
+  - {symbol: IEF,   exchange: NASDAQ, currency: USD, asset_class: etf, sector: Bonds, name: iShares 7-10 Year Treasury Bond}
 benchmarks:
   - {symbol: SPY, name: S&P 500}
   - {symbol: QQQ, name: NASDAQ 100}

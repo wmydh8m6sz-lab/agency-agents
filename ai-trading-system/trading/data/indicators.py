@@ -90,21 +90,35 @@ def summarize(df: pd.DataFrame, partial_last: bool = False) -> dict:
     return out
 
 
-def quant_score(ind: dict) -> float:
-    """Prosty, przejrzysty wynik ilościowy −1…+1 (pre-screening i tryb bez LLM)."""
+# Typowa zmienność roczna akcji, do której skalujemy aktywa spokojniejsze (obligacje, złoto):
+# ruch 2% funduszu obligacji znaczy tyle, co ~8% ruch akcji, więc bez skali nigdy nie przeszłyby sita.
+EQUITY_VOL = 0.30
+MAX_VOL_SCALE = 4.0
+
+
+def vol_scale(ind: dict) -> float:
+    v = ind.get("vol60_ann") or ind.get("vol20_ann")
+    return 1.0 if not v else float(min(MAX_VOL_SCALE, max(1.0, EQUITY_VOL / v)))
+
+
+def quant_score(ind: dict, scale: float = 1.0) -> float:
+    """Prosty, przejrzysty wynik ilościowy −1…+1 (pre-screening i tryb bez LLM).
+
+    scale > 1 dla aktywów o niskiej zmienności (obligacje, złoto): odległości od średnich i momentum
+    mnożone przez scale, żeby trend tej samej „siły” (w jednostkach zmienności) dawał podobny wynik."""
     s, n = 0.0, 0
     for k, w in (("px_vs_sma200", 4.0), ("px_vs_sma50", 6.0)):
         if ind.get(k) is not None:
-            s += float(np.tanh(ind[k] * w))
+            s += float(np.tanh(ind[k] * w * scale))
             n += 1
     if ind.get("mom_12_1") is not None:
-        s += float(np.tanh(ind["mom_12_1"] * 3))
+        s += float(np.tanh(ind["mom_12_1"] * 3 * scale))
         n += 1
     if ind.get("rsi14") is not None:
         r = ind["rsi14"]
         s += -0.5 if r > 75 else (0.3 if r < 30 else 0.0)
         n += 1
     if ind.get("macd_hist") is not None and ind.get("price"):
-        s += float(np.tanh(ind["macd_hist"] / ind["price"] * 200)) * 0.5
+        s += float(np.tanh(ind["macd_hist"] / ind["price"] * 200 * scale)) * 0.5
         n += 1
     return round(s / n, 4) if n else 0.0
