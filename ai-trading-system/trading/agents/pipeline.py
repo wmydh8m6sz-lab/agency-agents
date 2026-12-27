@@ -48,12 +48,18 @@ log = logging.getLogger("ats.pipeline")
 RISK_PER_TRADE = 0.01  # ryzyko 1% kapitału na pozycję (odległość do stop-loss)
 
 
+# Twarda reguła (kod): bez nowych zakupów, gdy publikacja wyników wypada w ciągu tylu dni —
+# luka cenowa po wynikach „przeskakuje” stop-loss, więc ryzyko pozycji przestaje być znane.
+EARNINGS_BLACKOUT_DAYS = 7
+
+
 @dataclass
 class Sources:
     fundamentals = staticmethod(research.fundamentals)
     news = staticmethod(research.news)
     macro = staticmethod(research.macro_snapshot)
     market_news = staticmethod(research.market_news)
+    earnings = staticmethod(research.earnings_calendar)
 
 
 class DecisionPipeline:
@@ -142,7 +148,11 @@ class DecisionPipeline:
             audit(s, "system:sanitizer", "PROMPT_INJECTION_SUSPECTED", {"symbol": symbol, "items": flagged})
         snap = build_snapshot(s, self.broker, now)
         held = snap.positions.get(symbol)
-        base = {"as_of": as_of.isoformat(), "symbol": symbol, "instrument": inst.__dict__}
+        try:
+            earn = self.src.earnings(symbol, as_of) if inst.asset_class.endswith("equity") else {"available": False}
+        except Exception as e:  # noqa: BLE001
+            earn = {"available": False, "reason": type(e).__name__}
+        base = {"as_of": as_of.isoformat(), "symbol": symbol, "instrument": inst.__dict__, "earnings_calendar": earn}
 
         # 2–5. Analitycy
         macro = self.macro_report(as_of)
@@ -279,6 +289,10 @@ class DecisionPipeline:
             cio.action = "HOLD"  # brak krótkiej sprzedaży
         if cio.action == "BUY" and held:
             cio.action = "HOLD"  # dokupywanie poza zakresem v1 (prostsza kontrola ekspozycji)
+        if cio.action == "BUY" and earn.get("available") and earn["days_to_next"] <= EARNINGS_BLACKOUT_DAYS:
+            cio.action = "HOLD"
+            cio.rationale += (f" [Zablokowane regułą: szacowana publikacja wyników {earn['next_estimate']} "
+                              f"(za {earn['days_to_next']} dni) — bez nowych zakupów {EARNINGS_BLACKOUT_DAYS} dni przed wynikami]")
         final_qty = Decimal(0)
         if cio.action in ("BUY", "SELL"):
             frac = Decimal(str(min(cio.quantity_fraction, pm.size_multiplier if cio.action == "BUY" else 1.0)))

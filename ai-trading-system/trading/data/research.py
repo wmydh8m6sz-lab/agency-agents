@@ -189,6 +189,47 @@ def fundamentals(symbol: str, as_of: dt.date) -> dict:
                      "free_cash_flow = operating_cf − capex. Wycenę (P/E, P/FCF) licz na TTM."}
 
 
+def _cik(symbol: str) -> int | None:
+    tickers = _sec_get("https://www.sec.gov/files/company_tickers.json", "sec_tickers.json", 24 * 7)
+    if not tickers:
+        return None
+    cik = next((v["cik_str"] for v in tickers.values() if v["ticker"].upper() == symbol.upper()), None)
+    return int(cik) if cik else None
+
+
+def earnings_calendar(symbol: str, as_of: dt.date) -> dict:
+    """Daty publikacji wyników (8-K pozycja 2.02 w SEC) i szacunek następnej.
+
+    Szacunek: ta sama publikacja sprzed roku + 364 dni (spółki trzymają się rytmu kwartałów);
+    zapasowo ostatnia + mediana odstępów. To szacunek (± kilka dni), nie oficjalna data.
+    """
+    cik = _cik(symbol)
+    if not cik:
+        return {"available": False, "reason": "Brak spółki w SEC lub brak ATS_SEC_USER_AGENT"}
+    sub = _sec_get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", f"sec_sub_{cik}.json", 12)
+    if not sub:
+        return {"available": False, "reason": "Błąd pobrania listy raportów SEC"}
+    r = sub.get("filings", {}).get("recent", {})
+    dates = sorted({dt.date.fromisoformat(d) for f, d, it in zip(r.get("form", []), r.get("filingDate", []),
+                                                                   r.get("items", []), strict=False)
+                    if f == "8-K" and "2.02" in (it or "") and dt.date.fromisoformat(d) <= as_of})
+    if len(dates) < 2:
+        return {"available": False, "reason": "Za mało historii publikacji wyników"}
+    last = dates[-1]
+    yearly = [d + dt.timedelta(days=364) for d in dates if d + dt.timedelta(days=364) > last + dt.timedelta(days=45)]
+    if yearly:
+        nxt, method = min(yearly), "rok wcześniej + 364 dni"
+    else:
+        gaps = sorted((b - a).days for a, b in zip(dates[-5:], dates[-4:], strict=False))
+        nxt, method = last + dt.timedelta(days=gaps[len(gaps) // 2]), "ostatnia + mediana odstępów"
+    while nxt < as_of:  # szacunek już minął, a nowej publikacji nie ma — przesuwamy o kwartał
+        nxt += dt.timedelta(days=91)
+    return {"available": True, "last_release": last.isoformat(), "next_estimate": nxt.isoformat(),
+            "days_to_next": (nxt - as_of).days, "method": method,
+            "recent_releases": [d.isoformat() for d in dates[-4:]],
+            "note": "Data następnej publikacji jest szacunkiem z historii (8-K 2.02), błąd zwykle kilka dni."}
+
+
 def news(symbol: str, as_of: dt.datetime, days: int = 7, limit: int = 15) -> list[dict]:
     st = get_settings()
     key, sec = st.secret("ALPACA_API_KEY"), st.secret("ALPACA_API_SECRET")

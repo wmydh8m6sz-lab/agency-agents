@@ -39,6 +39,7 @@ class FakeSources(Sources):
                                     "nasdaq_vs_sma200": {"value": 0.08, "date": str(d)}, "data_gaps": []})
     market_news = staticmethod(lambda t: [{"published_at": "2026-12-21", "source": "x", "symbols": "",
                                            "headline": "Fed holds rates steady", "summary": "Decision as expected."}])
+    earnings = staticmethod(lambda sym, d: {"available": True, "next_estimate": "2027-02-04", "days_to_next": 40})
 
 
 def _setup(env, s, drift=0.0012):
@@ -221,3 +222,21 @@ def test_risk_manager_gets_mandate_only_in_live_auto(env, s, monkeypatch):
     content = next(c["messages"][0]["content"] for c in fc.calls if c["output_format"] is schemas.RiskAssessment)
     assert '"applies": false' in content and '"mode": "PAPER"' in content
     assert risk
+
+
+def test_no_new_buys_right_before_earnings(env, s, monkeypatch):
+    from trading.agents import quant
+    from trading.agents.schemas import CIODecision
+
+    monkeypatch.setattr(quant, "cio", lambda *a, **k: CIODecision(
+        action="BUY", confidence=0.7, quantity_fraction=1.0, rationale="test", invalidation=[], key_risks=[]))
+    h, q, b = _setup(env, s)
+    set_mode(s, env, TradingMode.RESEARCH, "user:admin")  # decyzje bez realizacji — brak pozycji między próbami
+
+    class Near(FakeSources):
+        earnings = staticmethod(lambda sym, d: {"available": True, "next_estimate": "2026-12-30", "days_to_next": 3})
+
+    far = DecisionPipeline(s, env, b, q, h, sources=FakeSources()).analyze("AAPL")
+    near = DecisionPipeline(s, env, b, q, h, sources=Near()).analyze("AAPL")
+    assert far.action == "BUY", far.rationale
+    assert near.action == "HOLD" and "publikacja wyników" in near.rationale
