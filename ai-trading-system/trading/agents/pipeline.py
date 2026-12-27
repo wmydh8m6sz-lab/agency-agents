@@ -483,6 +483,26 @@ class DecisionPipeline:
         return True, "OK"
 
     # ---- cykl dla całego uniwersum (pre-screening oszczędza tokeny) ---------
+    def _llm_slots(self, as_of: dt.date, cap: int) -> int:
+        """Ile pełnych analiz AI można dziś zrobić, żeby budżet miesięczny starczył do końca miesiąca.
+
+        (budżet × 0,9 − wydane) / pozostałe sesje / średni koszt analizy; 10% rezerwy na raporty i makro.
+        Twarda blokada budżetu w LLM działa niezależnie — to tylko równomierne rozłożenie wydatków."""
+        if not self.settings.llm_enabled:
+            return cap
+        from .. import market_calendar
+        from .llm import month_spend
+
+        left = self.settings.llm_monthly_budget_usd * 0.9 - month_spend(self.s)
+        d, sessions = as_of, 0
+        while d.month == as_of.month:
+            sessions += market_calendar.is_trading_day(d)
+            d += dt.timedelta(days=1)
+        since = utcnow() - dt.timedelta(days=30)
+        avg = self.s.execute(select(func.avg(Proposal.llm_cost_usd)).where(
+            Proposal.created_at >= since, Proposal.llm_cost_usd > 0)).scalar() or 1.2
+        return int(max(1, min(cap, left / max(sessions, 1) / float(avg))))
+
     def _fomc(self) -> list[dt.date]:
         try:
             return self.src.fomc()
@@ -508,11 +528,14 @@ class DecisionPipeline:
                 log.warning("%s: brak danych (%s)", sym, type(e).__name__)
         held = set(build_snapshot(self.s, self.broker).positions)
         scored.sort(reverse=True)
-        buys = [sym for sc, sym in scored if sc > 0.25 and sym not in held][:max_candidates]
         # Przegląd posiadanych: słaby wynik ilościowy ALBO brak analizy od REVIEW_EVERY_DAYS (nic nie leży bez nadzoru).
+        # Przegląd ma pierwszeństwo przed nowymi zakupami (ochrona kapitału), zakupy biorą resztę dziennej puli AI.
         stale = {sym for sym in held if self._days_since_analysis(sym, as_of) >= REVIEW_EVERY_DAYS}
         sells = [sym for sc, sym in scored if sym in held and (sc < 0 or sym in stale)][:max_candidates]
-        audit(self.s, actor, "CYCLE_SCREEN", {"scores": {sym: sc for sc, sym in scored}, "candidates": buys, "review_held": sells})
+        slots = self._llm_slots(as_of, max_candidates)
+        buys = [sym for sc, sym in scored if sc > 0.25 and sym not in held][:max(1, slots - len(sells))]
+        audit(self.s, actor, "CYCLE_SCREEN", {"scores": {sym: sc for sc, sym in scored}, "candidates": buys,
+                                              "review_held": sells, "llm_slots": slots})
         self.s.commit()
         return [self.analyze(sym, actor) for sym in buys + sells]
 

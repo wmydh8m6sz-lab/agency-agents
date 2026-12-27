@@ -3,16 +3,84 @@
 # (np. SPY, QQQ) u brokera z UE — używaj odpowiedników UCITS (np. CSPX, CNDX).
 # Pola: symbol, exchange, currency, asset_class, sector, name
 instruments:
+  # Akcje z USA: duże, płynne spółki ze wszystkich sektorów (spółki zarejestrowane w USA — prosty podatek
+  # od dywidend przy W-8BEN). Giełda w polu exchange jest informacyjna (zlecenia kieruje broker).
+  # Technology
   - {symbol: AAPL,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Apple}
   - {symbol: MSFT,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Microsoft}
   - {symbol: NVDA,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: NVIDIA}
+  - {symbol: AVGO,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Broadcom}
+  - {symbol: ORCL,  exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Technology, name: Oracle}
+  - {symbol: CRM,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Technology, name: Salesforce}
+  - {symbol: ADBE,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Adobe}
+  - {symbol: AMD,   exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Advanced Micro Devices}
+  - {symbol: CSCO,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Cisco}
+  - {symbol: INTU,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Intuit}
+  - {symbol: QCOM,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Qualcomm}
+  - {symbol: TXN,   exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Technology, name: Texas Instruments}
+  # Communication
   - {symbol: GOOGL, exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Communication, name: Alphabet}
+  - {symbol: META,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Communication, name: Meta Platforms}
+  - {symbol: NFLX,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Communication, name: Netflix}
+  - {symbol: DIS,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Communication, name: Walt Disney}
+  - {symbol: TMUS,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Communication, name: T-Mobile US}
+  # Consumer Discretionary
   - {symbol: AMZN,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: Amazon}
-  - {symbol: JPM,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: JPMorgan Chase}
-  - {symbol: JNJ,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: Johnson & Johnson}
-  - {symbol: XOM,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Energy, name: Exxon Mobil}
+  - {symbol: TSLA,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: Tesla}
+  - {symbol: HD,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: Home Depot}
+  - {symbol: MCD,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: McDonald's}
+  - {symbol: LOW,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: Lowe's}
+  - {symbol: BKNG,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: Booking Holdings}
+  - {symbol: TJX,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: TJX Companies}
+  - {symbol: SBUX,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Discretionary, name: Starbucks}
+  # Consumer Staples
   - {symbol: PG,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Staples, name: Procter & Gamble}
+  - {symbol: KO,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Staples, name: Coca-Cola}
+  - {symbol: PEP,   exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Staples, name: PepsiCo}
+  - {symbol: COST,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Staples, name: Costco}
+  - {symbol: WMT,   exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Consumer Staples, name: Walmart}
+  - {symbol: PM,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Consumer Staples, name: Philip Morris International}
+  # Health Care
+  - {symbol: JNJ,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: Johnson & Johnson}
+  - {symbol: LLY,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: Eli Lilly}
+  - {symbol: UNH,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: UnitedHealth}
+  - {symbol: MRK,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: Merck}
+  - {symbol: ABBV,  exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: AbbVie}
+  - {symbol: TMO,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: Thermo Fisher}
+  - {symbol: ABT,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Health Care, name: Abbott}
+  - {symbol: ISRG,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Health Care, name: Intuitive Surgical}
+  - {symbol: AMGN,  exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Health Care, name: Amgen}
+  # Financials
+  - {symbol: JPM,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: JPMorgan Chase}
   - {symbol: V,     exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: Visa}
+  - {symbol: MA,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: Mastercard}
+  - {symbol: BAC,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: Bank of America}
+  - {symbol: GS,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: Goldman Sachs}
+  - {symbol: MS,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: Morgan Stanley}
+  - {symbol: AXP,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: American Express}
+  - {symbol: SPGI,  exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: S&P Global}
+  - {symbol: BLK,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Financials, name: BlackRock}
+  # Industrials
+  - {symbol: CAT,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Industrials, name: Caterpillar}
+  - {symbol: GE,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Industrials, name: GE Aerospace}
+  - {symbol: HON,   exchange: NASDAQ, currency: USD, asset_class: us_equity, sector: Industrials, name: Honeywell}
+  - {symbol: UNP,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Industrials, name: Union Pacific}
+  - {symbol: RTX,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Industrials, name: RTX}
+  - {symbol: DE,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Industrials, name: Deere}
+  - {symbol: LMT,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Industrials, name: Lockheed Martin}
+  # Energy
+  - {symbol: XOM,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Energy, name: Exxon Mobil}
+  - {symbol: CVX,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Energy, name: Chevron}
+  - {symbol: COP,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Energy, name: ConocoPhillips}
+  # Utilities
+  - {symbol: NEE,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Utilities, name: NextEra Energy}
+  - {symbol: DUK,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Utilities, name: Duke Energy}
+  - {symbol: SO,    exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Utilities, name: Southern Company}
+  # Materials
+  - {symbol: SHW,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Materials, name: Sherwin-Williams}
+  # Real Estate
+  - {symbol: PLD,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Real Estate, name: Prologis}
+  - {symbol: AMT,   exchange: NYSE,   currency: USD, asset_class: us_equity, sector: Real Estate, name: American Tower}
   - {symbol: CSPX,  exchange: LSE,    currency: USD, asset_class: etf_ucits, sector: Broad Market, name: iShares Core S&P 500 UCITS (Acc)}
   - {symbol: CNDX,  exchange: LSE,    currency: USD, asset_class: etf_ucits, sector: Broad Market, name: iShares NASDAQ 100 UCITS (Acc)}
   # Złoto i obligacje skarbowe USA (bez dźwigni; łączne limity: risk_limits.yaml max_gold_pct / max_bonds_pct).

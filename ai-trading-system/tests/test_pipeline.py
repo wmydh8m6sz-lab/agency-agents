@@ -318,3 +318,18 @@ def test_fomc_day_guard():
 
     days = [dt.date(2027, 1, 27)]
     assert guards.fomc_day(dt.date(2027, 1, 27), days) and guards.fomc_day(dt.date(2027, 1, 26), days) is None
+
+
+def test_llm_slots_pace_the_monthly_budget(env, s, monkeypatch):
+    import datetime as dt
+
+    from trading.agents import llm as llm_mod
+
+    h, q, b = _setup(env, s)
+    p = DecisionPipeline(s, env, b, q, h, sources=FakeSources())
+    monkeypatch.setattr(p.settings, "llm_enabled", True)
+    as_of = dt.date(2027, 1, 4)  # 19 sesji do końca stycznia
+    monkeypatch.setattr(llm_mod, "month_spend", lambda sess: 0.0)
+    assert p._llm_slots(as_of, 3) == 2  # 54 / 19 / 1,2 ≈ 2,4
+    monkeypatch.setattr(llm_mod, "month_spend", lambda sess: 50.0)
+    assert p._llm_slots(as_of, 3) == 1  # mało budżetu: minimum 1
