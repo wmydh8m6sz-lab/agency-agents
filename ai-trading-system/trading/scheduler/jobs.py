@@ -234,7 +234,15 @@ def weekly_report(s, st):
 
     cmp = ai_vs_quant(s, utcnow() - dt.timedelta(days=28), price_now)
     audit(s, "system:review", "AI_VS_QUANT", cmp)
-    notify("Podsumowanie tygodnia", rep.summary[:700] + "\n" + ai_vs_quant_text(cmp)[:300])
+    from ..audit import journal
+
+    try:
+        jr = journal.summarize(journal.outcomes(s, history_provider(st), dt.datetime.now(NY).date()))
+        audit(s, "system:review", "DECISION_OUTCOMES", jr)
+        jtxt = journal.text(jr)
+    except Exception as e:  # noqa: BLE001
+        jtxt = f"Skutki decyzji: niedostępne ({type(e).__name__})."
+    notify("Podsumowanie tygodnia", rep.summary[:600] + "\n" + ai_vs_quant_text(cmp)[:300] + "\n" + jtxt[:300])
 
 
 @job("monthly_report")

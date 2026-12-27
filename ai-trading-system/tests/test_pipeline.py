@@ -240,3 +240,25 @@ def test_no_new_buys_right_before_earnings(env, s, monkeypatch):
     near = DecisionPipeline(s, env, b, q, h, sources=Near()).analyze("AAPL")
     assert far.action == "BUY", far.rationale
     assert near.action == "HOLD" and "publikacja wyników" in near.rationale
+
+
+def test_decision_journal_scores_past_decisions(env, s):
+    import datetime as dt
+
+    from trading.audit import journal
+    from trading.db import Proposal
+
+    h, q, b = _setup(env, s)
+    bars = h.get_daily_bars("AAPL", None)
+    d0 = bars.index[-30].date()
+    s.add(Proposal(symbol="AAPL", action="BUY", mode="paper", status="EXECUTED", confidence=0.7,
+                   created_at=dt.datetime.combine(d0, dt.time(15), tzinfo=dt.UTC),
+                   opinions={"cio": {"action": "BUY", "confidence": 0.7}, "shadow_quant": {"action": "HOLD"}}))
+    s.commit()
+    as_of = bars.index[-1].date()
+    rows = journal.outcomes(s, h, as_of)
+    assert len(rows) == 1 and rows[0]["ret_20d"] is not None and rows[0]["excess_20d"] is not None
+    rec = journal.track_record(s, h, as_of, "AAPL")
+    assert rec["this_symbol"][0]["action"] == "BUY"
+    assert rec["overall"]["by_action"]["BUY"]["scored"] == 1
+    assert "KUP 1/1" in journal.text(rec["overall"])

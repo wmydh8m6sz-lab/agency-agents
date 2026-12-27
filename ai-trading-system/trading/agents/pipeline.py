@@ -26,6 +26,7 @@ import yaml
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..audit import journal
 from ..audit.log import audit
 from ..backtest import odds as odds_mod
 from ..brokers.base import Broker
@@ -259,13 +260,17 @@ class DecisionPipeline:
                         "limits": limits.exposure.model_dump()}
         pm, _ = self._agent("portfolio-manager", PortfolioAssessment, {**base, **port_payload}, quant.portfolio, effort="low")
 
-        # 9. CIO
+        # 9. CIO — z pamięcią: skutki naszych wcześniejszych decyzji (kod, nie LLM)
+        try:
+            record = journal.track_record(s, self.history, as_of, symbol)
+        except Exception as e:  # noqa: BLE001
+            record = {"available": False, "reason": type(e).__name__}
         cio_fallback = lambda: quant.cio(qscore * 0.6 + reports["fundamental"].stance * 0.4 if fund.get("available") else qscore,  # noqa: E731
                                          held is not None, risk_veto, macro.stance)
         cio, cio_mode = self._agent("chief-investment-officer", CIODecision,
                                     {**base, "reports": rep_payload["reports"], "macro": macro.model_dump(),
                                      "bull": bull.model_dump(), "bear": bear.model_dump(), "risk_assessment": risk.model_dump(),
-                                     "trade_plan": trade_plan,
+                                     "trade_plan": trade_plan, "track_record": record,
                                      "engine_approved": engine_ok, "portfolio_assessment": pm.model_dump(),
                                      "position": {"held": bool(held), "qty": str(held.quantity) if held else "0"},
                                      "proposed_action": side.value, "mode": mode.value},
