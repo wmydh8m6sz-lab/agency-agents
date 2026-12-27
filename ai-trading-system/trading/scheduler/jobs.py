@@ -157,6 +157,11 @@ def monitor(s, st):
     if expired:
         notify("Wygasłe zlecenia kupna", f"Anulowano {len(expired)} niewypełnionych zleceń (starszych niż TTL).")
     snap = build_snapshot(s, b)
+    from ..agents import guards
+
+    for sym in guards.record_exits(s, set(snap.positions), dt.datetime.now(NY).date()):
+        notify("Pozycja zamknięta", f"{sym}: pozycja zniknęła z rachunku (stop-loss, cel albo sprzedaż). "
+               f"Ponowny zakup zablokowany na {guards.REBUY_COOLDOWN_DAYS} dni.")
     fx = get_state(s, f"fx_{snap.currency}PLN").get("rate")
     bench = {}
     for bm in load_benchmarks(st.universe_file):

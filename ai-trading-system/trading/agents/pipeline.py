@@ -40,13 +40,14 @@ from ..execution.oms import OMS, build_snapshot
 from ..notify.notifier import notify
 from ..risk.service import active_limits, load_universe
 from ..risk.state import TradingBlocked, current_mode, mandate_valid
-from . import quant
+from . import guards, quant
 from .llm import LLM, LLMUnavailable
 from .sanitize import wrap_untrusted
 from .schemas import AnalystReport, CIODecision, DebateCase, MacroReport, PortfolioAssessment, RiskAssessment
 
 log = logging.getLogger("ats.pipeline")
-RISK_PER_TRADE = 0.01  # ryzyko 1% kapitału na pozycję (odległość do stop-loss)
+RISK_PER_TRADE = 0.01
+REVIEW_EVERY_DAYS = 14  # każda posiadana pozycja dostaje pełną analizę co najmniej co 2 tygodnie  # ryzyko 1% kapitału na pozycję (odległość do stop-loss)
 
 
 # Kontekst dla agentów przy funduszach spoza akcji (sektor z uniwersum).
@@ -230,12 +231,16 @@ class DecisionPipeline:
         sl_pct = min(max(Decimal(2) * atr_pct, Decimal(str(limits.exits.default_stop_loss_pct)) / 2),
                      Decimal(str(limits.exits.max_stop_loss_pct)))
         side = Side.SELL if held else Side.BUY
+        risk_off = None
         if side == Side.BUY:
             limit_px = (px * Decimal("1.002")).quantize(Decimal("0.01"))
             eq = snap.equity
             by_risk = eq * Decimal(str(RISK_PER_TRADE)) / sl_pct
             target = min(by_risk, eq * Decimal(str(limits.exposure.max_position_pct)),
                          Decimal(str(limits.orders.max_order_value)))
+            risk_off = guards.risk_off(get_state(s, f"macro_raw_{as_of.isoformat()}")) if inst.sector not in ASSET_NOTES else None
+            if risk_off:
+                target = target / 2
             qty = (target / limit_px).to_integral_value(rounding=ROUND_DOWN)
             stop = (limit_px * (1 - sl_pct)).quantize(Decimal("0.01"))
             tp = (limit_px * (1 + Decimal(str(limits.exits.default_take_profit_pct)))).quantize(Decimal("0.01"))
@@ -245,9 +250,20 @@ class DecisionPipeline:
         intent = OrderIntent(symbol, side, qty, OrderType.LIMIT, limit_px, inst.currency, qty * limit_px,
                              stop_loss=stop, take_profit=tp, proposal_id=prop.id, asset_class=inst.asset_class)
 
+        corr = {}
+        if side == Side.BUY and snap.positions:
+            others = {}
+            for sym in snap.positions:
+                try:
+                    others[sym] = self.history.get_daily_bars(sym, as_of - dt.timedelta(days=420), as_of)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("%s: brak notowań do korelacji (%s)", sym, type(e).__name__)
+            corr = guards.correlations(bars, others)
         trade_plan = {"side": side.value, "currency": inst.currency, "entry_limit": str(limit_px), "qty": str(qty),
                       "stop_loss": str(stop) if stop else None, "take_profit": str(tp) if tp else None,
-                      "high_52w": ind.get("high_52w"), "low_52w": ind.get("low_52w")}
+                      "high_52w": ind.get("high_52w"), "low_52w": ind.get("low_52w"),
+                      "correlation_with_holdings": corr,
+                      **({"risk_off_half_size": risk_off} if side == Side.BUY and risk_off else {})}
         if side == Side.BUY and stop and tp:
             trade_plan.update(stop_pct=round(float(1 - stop / limit_px), 4), take_profit_pct=round(float(tp / limit_px - 1), 4),
                               reward_risk_to_take_profit=round(float((tp - limit_px) / (limit_px - stop)), 2),
@@ -333,6 +349,12 @@ class DecisionPipeline:
             cio.action = "HOLD"
             cio.rationale += (f" [Zablokowane regułą: szacowana publikacja wyników {earn['next_estimate']} "
                               f"(za {earn['days_to_next']} dni) — bez nowych zakupów {EARNINGS_BLACKOUT_DAYS} dni przed wynikami]")
+        if cio.action == "BUY":
+            for why in (guards.cooldown(s, symbol, as_of), guards.correlation_block(corr)):
+                if why:
+                    cio.action = "HOLD"
+                    cio.rationale += f" [Zablokowane regułą: {why}]"
+                    break
         final_qty = Decimal(0)
         if cio.action in ("BUY", "SELL"):
             frac = Decimal(str(min(cio.quantity_fraction, pm.size_multiplier if cio.action == "BUY" else 1.0)))
@@ -445,6 +467,11 @@ class DecisionPipeline:
         return True, "OK"
 
     # ---- cykl dla całego uniwersum (pre-screening oszczędza tokeny) ---------
+    def _days_since_analysis(self, symbol: str, as_of: dt.date) -> int:
+        last = self.s.execute(select(Proposal.created_at).where(Proposal.symbol == symbol)
+                              .order_by(Proposal.id.desc()).limit(1)).scalar()
+        return 9999 if last is None else (as_of - last.date()).days
+
     def run_cycle(self, max_candidates: int = 3, actor: str = "system:scheduler") -> list[Proposal]:
         as_of = utcnow().date()
         scored = []
@@ -459,7 +486,9 @@ class DecisionPipeline:
         held = set(build_snapshot(self.s, self.broker).positions)
         scored.sort(reverse=True)
         buys = [sym for sc, sym in scored if sc > 0.25 and sym not in held][:max_candidates]
-        sells = [sym for sc, sym in scored if sym in held and sc < 0]
+        # Przegląd posiadanych: słaby wynik ilościowy ALBO brak analizy od REVIEW_EVERY_DAYS (nic nie leży bez nadzoru).
+        stale = {sym for sym in held if self._days_since_analysis(sym, as_of) >= REVIEW_EVERY_DAYS}
+        sells = [sym for sc, sym in scored if sym in held and (sc < 0 or sym in stale)][:max_candidates]
         audit(self.s, actor, "CYCLE_SCREEN", {"scores": {sym: sc for sc, sym in scored}, "candidates": buys, "review_held": sells})
         self.s.commit()
         return [self.analyze(sym, actor) for sym in buys + sells]

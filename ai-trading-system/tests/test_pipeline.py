@@ -262,3 +262,31 @@ def test_decision_journal_scores_past_decisions(env, s):
     assert rec["this_symbol"][0]["action"] == "BUY"
     assert rec["overall"]["by_action"]["BUY"]["scored"] == 1
     assert "KUP 1/1" in journal.text(rec["overall"])
+
+
+def test_guards_cooldown_correlation_risk_off(s):
+    import datetime as dt
+
+    import numpy as np
+    import pandas as pd
+
+    from trading.agents import guards
+
+    today = dt.date(2026, 12, 28)
+    assert guards.record_exits(s, {"V", "AAPL"}, today) == []
+    assert guards.record_exits(s, {"AAPL"}, today) == ["V"]
+    assert guards.cooldown(s, "V", today + dt.timedelta(days=3))
+    assert guards.cooldown(s, "V", today + dt.timedelta(days=20)) is None
+
+    idx = pd.date_range("2026-01-01", periods=200, freq="B")
+    r = np.random.default_rng(0).normal(0, 0.01, 200)
+    a = pd.DataFrame({"close": 100 * np.cumprod(1 + r)}, index=idx)
+    twin = pd.DataFrame({"close": 50 * np.cumprod(1 + r * 1.1)}, index=idx)
+    other = pd.DataFrame({"close": 80 * np.cumprod(1 + np.random.default_rng(1).normal(0, 0.01, 200))}, index=idx)
+    c = guards.correlations(a, {"TWIN": twin, "OTHER": other})
+    assert c["TWIN"] > 0.95 and abs(c["OTHER"]) < 0.3
+    assert "TWIN" in guards.correlation_block(c) and guards.correlation_block({"OTHER": 0.2}) is None
+
+    calm = {"nasdaq_vs_sma200": {"value": 0.05}, "vix": {"value": 35}}
+    stress = {"nasdaq_vs_sma200": {"value": -0.04}, "vix": {"value": 18}, "high_yield_spread_3m_change": {"value": 1.4}}
+    assert guards.risk_off(calm) is None and guards.risk_off(stress)
