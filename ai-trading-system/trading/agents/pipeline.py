@@ -77,6 +77,7 @@ class Sources:
     macro = staticmethod(research.macro_snapshot)
     market_news = staticmethod(research.market_news)
     earnings = staticmethod(research.earnings_calendar)
+    insiders = staticmethod(research.insiders)
 
 
 class DecisionPipeline:
@@ -186,6 +187,11 @@ class DecisionPipeline:
             "available": False, "reason": "ETF — analiza fundamentalna spółki nie dotyczy"}
         if inst.sector in ASSET_NOTES:
             fund["asset_note"] = ASSET_NOTES[inst.sector]
+        if inst.asset_class.endswith("equity"):
+            try:
+                fund["insiders_90d"] = self.src.insiders(symbol, as_of)
+            except Exception as e:  # noqa: BLE001
+                fund["insiders_90d"] = {"available": False, "reason": type(e).__name__}
         news = self.src.news(symbol, now)
         news_block, flagged = wrap_untrusted(news)
         if flagged:

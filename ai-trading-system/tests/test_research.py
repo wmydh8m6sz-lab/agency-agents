@@ -110,3 +110,21 @@ def test_outcome_odds_stop_vs_target():
     assert abs(s["target_first"] + s["stop_first"] + s["neither"] - 1) < 0.01
     assert far["historical"]["samples"] > 200
     assert outcome_odds(df, 100, 101, 110)["available"] is False
+
+
+def test_form4_parsing_and_dtd_rejected():
+    import pytest
+
+    xml = b"""<?xml version="1.0"?><ownershipDocument>
+    <reportingOwner><reportingOwnerId><rptOwnerName>Doe Jane</rptOwnerName></reportingOwnerId>
+    <reportingOwnerRelationship><isDirector>1</isDirector></reportingOwnerRelationship></reportingOwner>
+    <nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-01</value></transactionDate>
+    <transactionCoding><transactionCode>P</transactionCode></transactionCoding>
+    <transactionAmounts><transactionShares><value>1000</value></transactionShares>
+    <transactionPricePerShare><value>50.5</value></transactionPricePerShare></transactionAmounts>
+    </nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>"""
+    tx = research._form4(xml)
+    assert tx == [{"insider": "Doe Jane", "title": "Director", "code": "P", "date": "2026-12-01",
+                   "value": 50500.0, "planned_10b5_1": False}]
+    with pytest.raises(ValueError):
+        research._form4(b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>')

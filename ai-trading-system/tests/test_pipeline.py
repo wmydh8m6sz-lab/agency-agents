@@ -40,6 +40,7 @@ class FakeSources(Sources):
     market_news = staticmethod(lambda t: [{"published_at": "2026-12-21", "source": "x", "symbols": "",
                                            "headline": "Fed holds rates steady", "summary": "Decision as expected."}])
     earnings = staticmethod(lambda sym, d: {"available": True, "next_estimate": "2027-02-04", "days_to_next": 40})
+    insiders = staticmethod(lambda sym, d: {"available": False, "reason": "test"})
 
 
 def _setup(env, s, drift=0.0012):

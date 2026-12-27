@@ -34,6 +34,24 @@ CONCEPTS = {
 }
 
 
+def _sec_raw(url: str, cache: str, max_age_h: float) -> bytes | None:
+    """Surowy dokument z SEC (np. XML formularza 4) — z pamięcią podręczną na dysku."""
+    ua = get_settings().secret("ATS_SEC_USER_AGENT")
+    if not ua:
+        return None
+    p = _cache_path(cache)
+    if p.exists() and (dt.datetime.now().timestamp() - p.stat().st_mtime) < max_age_h * 3600:
+        return p.read_bytes()
+    try:
+        r = httpx.get(url, headers={"User-Agent": ua}, timeout=30)
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        log.warning("SEC: %s", type(e).__name__)
+        return None
+    p.write_bytes(r.content)
+    return r.content
+
+
 def _sec_get(url: str, cache: str, max_age_h: float) -> dict | None:
     ua = get_settings().secret("ATS_SEC_USER_AGENT")
     if not ua:
@@ -228,6 +246,73 @@ def earnings_calendar(symbol: str, as_of: dt.date) -> dict:
             "days_to_next": (nxt - as_of).days, "method": method,
             "recent_releases": [d.isoformat() for d in dates[-4:]],
             "note": "Data następnej publikacji jest szacunkiem z historii (8-K 2.02), błąd zwykle kilka dni."}
+
+
+def _form4(xml: bytes) -> list[dict]:
+    """Transakcje na akcjach z formularza 4 (bez instrumentów pochodnych)."""
+    import xml.etree.ElementTree as ET  # noqa: N817
+
+    # Dokument z zewnątrz: odrzucamy DTD/encje (formularze 4 ich nie używają) — ochrona przed
+    # atakami typu XXE / „billion laughs” bez dodatkowej biblioteki.
+    if b"<!DOCTYPE" in xml[:2000] or b"<!ENTITY" in xml:
+        raise ValueError("XML z deklaracją DTD odrzucony")
+    r = ET.fromstring(xml)  # noqa: S314 — wejście sprawdzone powyżej
+    name = (r.findtext("reportingOwner/reportingOwnerId/rptOwnerName") or "?")[:60]
+    rel = r.find("reportingOwner/reportingOwnerRelationship")
+    title = ((rel.findtext("officerTitle") if rel is not None else "") or
+             ("Director" if rel is not None and (rel.findtext("isDirector") or "").strip() in ("1", "true") else "")
+             or "?")[:60]
+    planned = any((e.text or "").strip() in ("1", "true") for e in r.iter("aff10b5One"))
+    out = []
+    for tr in r.findall("nonDerivativeTable/nonDerivativeTransaction"):
+        code = tr.findtext("transactionCoding/transactionCode")
+        try:
+            sh = float(tr.findtext("transactionAmounts/transactionShares/value") or 0)
+            px = float(tr.findtext("transactionAmounts/transactionPricePerShare/value") or 0)
+        except ValueError:
+            continue
+        out.append({"insider": name, "title": title, "code": code, "date": tr.findtext("transactionDate/value"),
+                    "value": sh * px, "planned_10b5_1": planned})
+    return out
+
+
+def insiders(symbol: str, as_of: dt.date, days: int = 90, max_filings: int = 25) -> dict:
+    """Zakupy i sprzedaże insiderów (zarząd, rada) z formularzy 4 w SEC za ostatnie `days` dni."""
+    cik = _cik(symbol)
+    if not cik:
+        return {"available": False, "reason": "Brak spółki w SEC lub brak ATS_SEC_USER_AGENT"}
+    sub = _sec_get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", f"sec_sub_{cik}.json", 12)
+    if not sub:
+        return {"available": False, "reason": "Błąd pobrania listy raportów SEC"}
+    r = sub.get("filings", {}).get("recent", {})
+    since = as_of - dt.timedelta(days=days)
+    docs = [(a, p) for f, d, a, p in zip(r.get("form", []), r.get("filingDate", []), r.get("accessionNumber", []),
+                                         r.get("primaryDocument", []), strict=False)
+            if f == "4" and since <= dt.date.fromisoformat(d) <= as_of][:max_filings]
+    tx = []
+    for acc, doc in docs:
+        fname = doc.rsplit("/", 1)[-1]  # bez katalogu xsl… = surowy XML
+        raw = _sec_raw(f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace('-', '')}/{fname}",
+                       f"sec_f4_{acc}.xml", 24 * 365)
+        if raw:
+            try:
+                tx += _form4(raw)
+            except Exception as e:  # noqa: BLE001 — pojedynczy wadliwy dokument pomijamy
+                log.warning("Form 4 %s: %s", acc, type(e).__name__)
+    buys = [x for x in tx if x["code"] == "P"]
+    sells = [x for x in tx if x["code"] == "S"]
+    sv = sum(x["value"] for x in sells)
+    return {
+        "available": True, "days": days, "filings_checked": len(docs),
+        "open_market_buys": len(buys), "distinct_buyers": len({x["insider"] for x in buys}),
+        "buy_value_usd": round(sum(x["value"] for x in buys)),
+        "buyers": sorted({f"{x['insider']} ({x['title']})" for x in buys})[:8],
+        "open_market_sells": len(sells), "sell_value_usd": round(sv),
+        "sell_share_under_10b5_1_plans": round(sum(x["value"] for x in sells if x["planned_10b5_1"]) / sv, 2) if sv else None,
+        "note": ("Zakupy na rynku (kod P) przez kilku insiderów naraz to jeden z nielicznych sygnałów z udokumentowaną "
+                 "przewagą. Sprzedaże są częste (wynagrodzenie w akcjach, podatki, plany 10b5-1 ustalane z góry) "
+                 "i same w sobie mało znaczą. Dane: formularze 4 SEC, maks. 25 najnowszych."),
+    }
 
 
 def news(symbol: str, as_of: dt.datetime, days: int = 7, limit: int = 15) -> list[dict]:
