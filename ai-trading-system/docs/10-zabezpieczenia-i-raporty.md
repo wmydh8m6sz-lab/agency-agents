@@ -7,7 +7,7 @@ Wszystkie poniższe reguły liczy **kod**, nie AI — agent nie może ich zmieni
 |---|---|---|
 | Publikacja wyników kwartalnych w ciągu 7 dni | szacunek z historii 8-K w SEC | `agents/pipeline.py` |
 | Dzień decyzji Fed o stopach | kalendarz federalreserve.gov | `agents/guards.py` |
-| Ponowny zakup po zamknięciu pozycji | 14 dni przerwy | `agents/guards.py` |
+| Ponowny zakup po zamknięciu pozycji ZE STRATĄ (stop-loss) | 14 dni przerwy; po take-profit bez przerwy | `agents/guards.py` |
 | Korelacja z posiadaną pozycją | > 0,85 = blokada | `agents/guards.py` |
 | Stres rynkowy (Nasdaq < SMA200 i VIX > 30 lub szybki wzrost spreadów) | pozycja o połowę mniejsza | `agents/guards.py` |
 | Złoto łącznie | maks. 10% portfela | `config/risk_limits.yaml` |

@@ -224,9 +224,22 @@ def monitor(s, st):
     snap = build_snapshot(s, b)
     from ..agents import guards
 
-    for sym in guards.record_exits(s, set(snap.positions), dt.datetime.now(NY).date()):
-        notify("Pozycja zamknięta", f"{sym}: pozycja zniknęła z rachunku (stop-loss, cel albo sprzedaż). "
-               f"Ponowny zakup zablokowany na {guards.REBUY_COOLDOWN_DAYS} dni.")
+    today = dt.datetime.now(NY).date()
+
+    def exit_price(sym):
+        try:
+            sells = [f for f in b.get_fills(today - dt.timedelta(days=5), today) if f.symbol == sym and f.side == "SELL"]
+        except Exception as e:  # noqa: BLE001
+            log.warning("Brak historii transakcji (%s)", describe_error(e))
+            return None
+        return max(sells, key=lambda f: f.ts).price if sells else None
+
+    for ex in guards.record_exits(s, {k: p.avg_price for k, p in snap.positions.items()}, today, exit_price):
+        how = ("ze stratą — ponowny zakup zablokowany na 14 dni" if ex["loss"] else
+               "z zyskiem — spółkę można kupić ponownie po pełnej analizie" if ex["loss"] is False else
+               "(cena wyjścia nieznana — ostrożnie: blokada zakupu na 14 dni)")
+        px = f" po {ex['exit_price']} (zakup {float(ex['avg_price']):.2f})" if ex["exit_price"] and ex["avg_price"] else ""
+        notify("Pozycja zamknięta", f"{ex['symbol']}: pozycja zamknięta{px} {how}.")
     fx = get_state(s, f"fx_{snap.currency}PLN").get("rate")
     bench = {}
     for bm in load_benchmarks(st.universe_file):

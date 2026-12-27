@@ -17,16 +17,28 @@ CORR_WINDOW = 120
 EXITS_KEY = "position_exits"  # {symbol: data zamknięcia} — zapisuje monitor
 
 
-def record_exits(s, held_now: set[str], today: dt.date) -> list[str]:
-    """Porównuje posiadane pozycje z poprzednim przebiegiem; zwraca symbole, które zniknęły."""
-    prev = set(get_state(s, "held_symbols").get("symbols", []))
-    gone = sorted(prev - held_now)
-    if gone:
-        exits = get_state(s, EXITS_KEY)
-        exits.update({sym: today.isoformat() for sym in gone})
+def record_exits(s, held_now: dict, today: dt.date, exit_price=None) -> list[dict]:
+    """Porównuje posiadane pozycje z poprzednim przebiegiem monitora.
+
+    held_now: {symbol: średnia cena zakupu}. exit_price(symbol) -> cena sprzedaży albo None.
+    Przerwa w zakupach (cooldown) tylko po wyjściu ZE STRATĄ (stop-loss, sprzedaż poniżej ceny zakupu).
+    Po wyjściu z zyskiem (take-profit, podciągnięty stop) spółkę można kupić ponownie — po pełnej analizie.
+    Gdy ceny wyjścia nie da się ustalić, zakładamy stratę (ostrożnie)."""
+    prev_state = get_state(s, "held_symbols")
+    prev = prev_state.get("avg") or {sym: None for sym in prev_state.get("symbols", [])}
+    out = []
+    exits = get_state(s, EXITS_KEY)
+    for sym in sorted(set(prev) - set(held_now)):
+        avg = prev.get(sym)
+        px = exit_price(sym) if exit_price else None
+        loss = None if (avg is None or px is None) else float(px) < float(avg)
+        if loss is not False:
+            exits[sym] = today.isoformat()
+        out.append({"symbol": sym, "avg_price": avg, "exit_price": None if px is None else str(px), "loss": loss})
+    if out:
         set_state(s, EXITS_KEY, exits)
-    set_state(s, "held_symbols", {"symbols": sorted(held_now)})
-    return gone
+    set_state(s, "held_symbols", {"avg": {k: str(v) for k, v in held_now.items()}})
+    return out
 
 
 def cooldown(s, symbol: str, today: dt.date) -> str | None:

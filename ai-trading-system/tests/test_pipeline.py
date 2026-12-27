@@ -275,9 +275,15 @@ def test_guards_cooldown_correlation_risk_off(s):
     from trading.agents import guards
 
     today = dt.date(2026, 12, 28)
-    assert guards.record_exits(s, {"V", "AAPL"}, today) == []
-    assert guards.record_exits(s, {"AAPL"}, today) == ["V"]
+    from decimal import Decimal as D
+
+    assert guards.record_exits(s, {"V": D(441), "AAPL": D(200), "MSFT": D(400)}, today) == []
+    px = {"V": D(424), "AAPL": D(250)}  # V: stop-loss (strata), AAPL: take-profit (zysk), MSFT: brak danych
+    out = guards.record_exits(s, {}, today, px.get)
+    assert [(x["symbol"], x["loss"]) for x in out] == [("AAPL", False), ("MSFT", None), ("V", True)]
     assert guards.cooldown(s, "V", today + dt.timedelta(days=3))
+    assert guards.cooldown(s, "MSFT", today + dt.timedelta(days=3))  # nieznana cena = ostrożnie
+    assert guards.cooldown(s, "AAPL", today + dt.timedelta(days=3)) is None
     assert guards.cooldown(s, "V", today + dt.timedelta(days=20)) is None
 
     idx = pd.date_range("2026-01-01", periods=200, freq="B")
