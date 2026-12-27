@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -30,6 +31,9 @@ def _cache_path(name: str) -> Path:
     d = get_settings().data_dir
     d.mkdir(parents=True, exist_ok=True)
     return d / name
+
+
+log = logging.getLogger("ats.data")
 
 
 def _fetch(url: str, cache_name: str, max_age_hours: float = 20) -> bytes:
@@ -127,3 +131,36 @@ def nbp_series(currency: str, start: dt.date, end: dt.date) -> pd.Series:
         cur = stop + dt.timedelta(days=1)
     s = pd.Series({pd.Timestamp(d): v for d, v in out}, name=f"{currency}PLN").sort_index()
     return s
+
+
+# Posiedzenia FOMC (dzień decyzji o stopach, ogłoszenie 14:00 czasu NY). Zapas na wypadek braku
+# dostępu do strony Fed — sprawdzone ze strony federalreserve.gov 27.12.2026.
+FOMC_FALLBACK = ["2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28",
+                 "2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15",
+                 "2027-10-27", "2027-11-17"]
+_MONTHS = {m: i for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July", "August",
+                                       "September", "October", "November", "December"], 1)}
+
+
+def fomc_decision_days() -> list[dt.date]:
+    """Dni decyzji FOMC ze strony Fed (cache 7 dni), uzupełnione listą zapasową."""
+    import re
+
+    days = {dt.date.fromisoformat(d) for d in FOMC_FALLBACK}
+    try:
+        html = _fetch("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "fomc.html", 24 * 7).decode(
+            "utf-8", "replace")
+        for m in re.finditer(r"(\d{4}) FOMC Meetings", html):
+            year, seg = int(m.group(1)), html[m.end():m.end() + 40000]
+            nxt = seg.find("FOMC Meetings")
+            seg = seg[:nxt] if nxt > 0 else seg
+            months = re.findall(r"fomc-meeting__month[^>]*>\s*<strong>([^<]+)</strong>", seg)
+            dates = re.findall(r"fomc-meeting__date[^>]*>([^<]+)<", seg)
+            for mon, dd in zip(months, dates, strict=False):
+                mon = mon.split("/")[-1].strip()
+                last_day = re.findall(r"\d+", dd)
+                if mon in _MONTHS and last_day and "notation" not in dd.lower():
+                    days.add(dt.date(year, _MONTHS[mon], int(last_day[-1])))
+    except Exception as e:  # noqa: BLE001 — zostaje lista zapasowa
+        log.warning("Kalendarz FOMC: %s", type(e).__name__)
+    return sorted(days)

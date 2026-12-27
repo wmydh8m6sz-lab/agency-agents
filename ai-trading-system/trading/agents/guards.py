@@ -65,3 +65,14 @@ def risk_off(macro_raw: dict | None) -> str | None:
     if below and stress:
         return "rynek poniżej średniej 200 dni i w stresie (VIX > 30 lub szybki wzrost spreadów kredytowych)"
     return None
+
+
+def fomc_day(today: dt.date, days: list[dt.date] | None = None) -> str | None:
+    """W dniu decyzji Fed o stopach (14:00 NY) — bez nowych zakupów: ruchy po ogłoszeniu bywają gwałtowne."""
+    if days is None:
+        from ..data.public import fomc_decision_days
+
+        days = fomc_decision_days()
+    if today in days:
+        return "dziś decyzja Fed o stopach procentowych (14:00 czasu NY) — bez nowych zakupów w tym dniu"
+    return None

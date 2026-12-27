@@ -41,6 +41,7 @@ class FakeSources(Sources):
                                            "headline": "Fed holds rates steady", "summary": "Decision as expected."}])
     earnings = staticmethod(lambda sym, d: {"available": True, "next_estimate": "2027-02-04", "days_to_next": 40})
     insiders = staticmethod(lambda sym, d: {"available": False, "reason": "test"})
+    fomc = staticmethod(lambda: [])
 
 
 def _setup(env, s, drift=0.0012):
@@ -302,3 +303,12 @@ def test_live_readiness_is_not_ready_on_empty_history(env, s):
     r = journal.live_readiness(s, h, dt.date(2026, 12, 28), "ok")
     assert r["ready"] is False and len(r["criteria"]) == 5
     assert "jeszcze nie" in journal.readiness_text(r)
+
+
+def test_fomc_day_guard():
+    import datetime as dt
+
+    from trading.agents import guards
+
+    days = [dt.date(2027, 1, 27)]
+    assert guards.fomc_day(dt.date(2027, 1, 27), days) and guards.fomc_day(dt.date(2027, 1, 26), days) is None

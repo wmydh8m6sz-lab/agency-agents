@@ -34,6 +34,7 @@ from ..config import Settings, TradingMode
 from ..data import indicators as ind_mod
 from ..data import research
 from ..data.providers import HistoryProvider, QuoteProvider
+from ..data.public import fomc_decision_days
 from ..db import Order, Proposal, get_state, set_state, utcnow
 from ..domain import OrderIntent, OrderType, Side
 from ..execution.oms import OMS, build_snapshot
@@ -78,6 +79,7 @@ class Sources:
     market_news = staticmethod(research.market_news)
     earnings = staticmethod(research.earnings_calendar)
     insiders = staticmethod(research.insiders)
+    fomc = staticmethod(fomc_decision_days)
 
 
 class DecisionPipeline:
@@ -364,7 +366,7 @@ class DecisionPipeline:
             cio.rationale += (f" [Zablokowane regułą: szacowana publikacja wyników {earn['next_estimate']} "
                               f"(za {earn['days_to_next']} dni) — bez nowych zakupów {EARNINGS_BLACKOUT_DAYS} dni przed wynikami]")
         if cio.action == "BUY":
-            for why in (guards.cooldown(s, symbol, as_of), guards.correlation_block(corr)):
+            for why in (guards.cooldown(s, symbol, as_of), guards.correlation_block(corr), guards.fomc_day(as_of, self._fomc())):
                 if why:
                     cio.action = "HOLD"
                     cio.rationale += f" [Zablokowane regułą: {why}]"
@@ -481,6 +483,13 @@ class DecisionPipeline:
         return True, "OK"
 
     # ---- cykl dla całego uniwersum (pre-screening oszczędza tokeny) ---------
+    def _fomc(self) -> list[dt.date]:
+        try:
+            return self.src.fomc()
+        except Exception as e:  # noqa: BLE001
+            log.warning("Kalendarz FOMC niedostępny (%s)", type(e).__name__)
+            return []
+
     def _days_since_analysis(self, symbol: str, as_of: dt.date) -> int:
         last = self.s.execute(select(Proposal.created_at).where(Proposal.symbol == symbol)
                               .order_by(Proposal.id.desc()).limit(1)).scalar()

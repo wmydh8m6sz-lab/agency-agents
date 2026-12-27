@@ -14,6 +14,10 @@ def test_jobs_run_on_demo_data(env, s, monkeypatch):
     monkeypatch.setattr(jobs, "market_open_now", lambda: True)
     monkeypatch.setattr("trading.data.research._sec_get", lambda *a, **k: None)
     monkeypatch.setattr("trading.data.research.macro_snapshot", lambda d: {"as_of": str(d), "data_gaps": []})
+    from trading.agents.pipeline import Sources
+
+    monkeypatch.setattr(Sources, "macro", staticmethod(lambda d: {"as_of": str(d), "data_gaps": []}))
+    monkeypatch.setattr(Sources, "fomc", staticmethod(lambda: []))
     for fn in (jobs.monitor, jobs.premarket, jobs.decision_cycle, jobs.monitor, jobs.daily_report,
                jobs.weekly_report, jobs.monthly_report):
         fn()
