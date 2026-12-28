@@ -233,6 +233,30 @@
   "waga_g": 75.9
  },
  {
+  "lp": 97,
+  "nazwa": "Zawias 110* Drzwi NAKŁADANE BEZ hamulca (ze sprężyną)",
+  "kod": "71T3550",
+  "producent": "BLUM",
+  "waga_g": null,
+  "wiersz": null
+ },
+ {
+  "lp": 98,
+  "nazwa": "Zawias 110* Drzwi BLIŹNIACZE BEZ hamulca (ze sprężyną)",
+  "kod": "71T3650",
+  "producent": "BLUM",
+  "waga_g": null,
+  "wiersz": null
+ },
+ {
+  "lp": 99,
+  "nazwa": "Zawias 110* Drzwi WPUSZCZANE BEZ hamulca (ze sprężyną)",
+  "kod": "71T3750",
+  "producent": "BLUM",
+  "waga_g": null,
+  "wiersz": null
+ },
+ {
   "lp": 29,
   "wiersz": 33,
   "nazwa": "Zawias 110* Drzwi NAKŁADANE BEZ SPRĘŻYNY",

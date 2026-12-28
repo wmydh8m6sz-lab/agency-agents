@@ -329,7 +329,42 @@ def drill_diameters(top_raw: bytes) -> Counter:
     return c
 
 
-def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, swiatla=None):
+_DRZWI = {"dz": "nakładane", "db": "bliźniacze", "dw": "wpuszczane"}
+
+
+def zawiasy_na_drzwi(variants) -> dict:
+    """Komponent DRZWICZKI: $Variant=Dz|Db|dw;…;nz=5 — nz = liczba zawiasów na skrzydło. -> typ -> Counter(nz -> wpisy).
+    Liczby wpisów to nie liczba drzwi (komponent zapisuje się kilka razy), pewne są tylko same wartości nz."""
+    out = {}
+    for v in variants:
+        if m := re.match(r"(?i)\$Variant=(dz|db|dw);.*?;nz=(\d+)", v):
+            if int(m.group(2)):
+                out.setdefault(_DRZWI[m.group(1).lower()], Counter())[int(m.group(2))] += 1
+    return out
+
+
+def ile_z_hamulcem(n: int, nz: Counter) -> tuple[int, bool]:
+    """Ulotka ITODI „Zawiasy w Twoim meblu”: na każdych drzwiach co drugi zawias z hamulcem, od pierwszego
+    (2→1, 3→2, 4→2, 5→3, 6→3). Szukamy podziału n zawiasów na drzwi po nz sztuk. -> (z hamulcem, czy pewne)"""
+    sol = []
+
+    def szukaj(rest, vals, got):
+        if not vals:
+            if not rest:
+                sol.append(got)
+            return
+        for k in range(rest // vals[0] + 1):
+            szukaj(rest - k * vals[0], vals[1:], {**got, vals[0]: k})
+    szukaj(n, sorted(nz), {})
+    if not nz or not sol:
+        return (n + 1) // 2, False
+    bm = lambda g: sum(k * ((v + 1) // 2) for v, k in g.items())
+    tot = sum(nz.values())
+    best = min(sol, key=lambda g: sum(abs(k / max(1, sum(g.values())) - nz[v] / tot) for v, k in g.items()))
+    return bm(best), len({bm(g) for g in sol}) == 1
+
+
+def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, swiatla=None, nz=None):
     cat = {c["lp"]: c for c in catalogue}
     q = Counter()          # lp -> ilość
     src, extra, uwagi = {}, {}, []
@@ -456,9 +491,17 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
     if hinge_by and sum(hinge_by.values()) != plates:
         uwagi.append(f"Zawiasów {sum(hinge_by.values())}, a prowadników {plates} — powinno być po równo, sprawdź na rysunku")
     for hinge_type, hinges in hinge_by.items():
-        lp = {("nakładane", False): 26, ("bliźniacze", False): 27, ("wpuszczane", False): 28,
-              ("nakładane", True): 29, ("bliźniacze", True): 30, ("wpuszczane", True): 31}[(hinge_type, tipon)]
-        add(lp, hinges, "model" + (" (TIP-ON → bez sprężyny)" if tipon else ""))
+        i = ("nakładane", "bliźniacze", "wpuszczane").index(hinge_type)
+        if tipon:
+            add(29 + i, hinges, "model (TIP-ON → bez sprężyny)")
+            continue
+        nzt = (nz or {}).get(hinge_type) or sum((nz or {}).values(), Counter())
+        bm, pewne = ile_z_hamulcem(hinges, nzt)
+        add(26 + i, bm, "co drugi zawias na drzwiach z hamulcem")
+        add(97 + i, hinges - bm, "co drugi zawias na drzwiach bez hamulca")
+        if not pewne:
+            uwagi.append(f"Zawiasy {hinge_type}: {hinges} szt., podział {bm} z hamulcem / {hinges - bm} bez jest przybliżony"
+                         f" (zawiasów na drzwi wg modelu: {', '.join(map(str, sorted(nzt))) or 'nie odczytano'}) — policz na drzwiach")
     if plates:
         add(24, plates - q[25], "model")
 
@@ -523,7 +566,7 @@ def build_hardware(hw, parts, notes, panels, catalogue, codes=(), holes=None, sw
         n_od = sum(max(2, math.ceil(max(e.box) / ODBOJ_CO)) for e in fr)
         add(91, n_od, f"fronty nakładane ({len(fr)} szt.): co {ODBOJ_CO} mm dłuższego boku, min. 2 na front")
     small_handles = sum(q[lp] for lp in range(51, 60))
-    screws = 2 * q[10] + 2 * sum(q[lp] for lp in range(26, 32))
+    screws = 2 * q[10] + 2 * sum(q[lp] for lp in (*range(26, 32), 97, 98, 99))
     if screws:   # zawiasy i TIP-ON: wkręt 3,5×16 (jak w IMOS, 017.35.637)
         add(36, screws, "2 × (zawiasy + adaptery TIP-ON)")
         screw_for[:0] = ["zawiasy"] + (["TIP-ON"] if q[10] else [])
@@ -853,7 +896,8 @@ def run_one(top: Path, dft, tk_arg, out: Path, pkg: Path | None = None):
         if m := re.search(r"[;]SW=([\d.]+)", v):
             swiatla[float(m.group(1)) * 1000] += max(1, k // 2)
     hw_rows, weight, uwagi = build_hardware(hw, parts, notes, panels, catalogue, codes,
-                                            drill_diameters(top_raw), swiatla)
+                                            drill_diameters(top_raw), swiatla,
+                                            zawiasy_na_drzwi(t for _, t in top_str))
     uwagi.extend(sa_info)
     lacq = build_lacquer(bom, notes)
     uwagi.insert(0, f"TK{tk} podpowiedziane z daty utworzenia projektu {cdate} — zmień parametrem --tk" if not tk_arg else f"TK{tk} podane ręcznie")

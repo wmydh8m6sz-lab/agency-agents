@@ -161,3 +161,10 @@ okuć (202B) — dodajemy wszystko z podzespołów. Nazwy „DOWEL 8x35” (rysu
 - Uchwyt: nazwa z opisu na rysunku na początku, bo kolor/rozstaw bywa inny niż w katalogu.
 - Podzespoły: okucia wstawione ręcznie (TYPE_PART bez ścieżki biblioteki) liczone po nazwie — drążek, mocowanie drążka,
   Sekura, Ericson, konfirmat, ogranicznik (202B: 5 drążków). Uchwyty/nóżki/przelotki NIE — komponent zawiera sam siebie.
+
+## Zawiasy z hamulcem i bez (ulotka ITODI „Zawiasy w Twoim meblu”, 28.12.2026)
+- Na każdych drzwiach co drugi zawias z hamulcem BLUMOTION, od pierwszego: 2→1/1, 3→2/1, 4→2/2, 5→3/2, 6→3/3 (z / bez).
+  Z hamulcem 71B3x50 (poz. 26–28), bez hamulca ze sprężyną 71T3x50 (poz. 97–99). TIP-ON bez zmian: wszystkie 70T….TL.
+- Liczba zawiasów na skrzydło = parametr `nz` komponentu DRZWICZKI (`$Variant=Dz|Db|dw;…;nz=5`): Dz nakładane, Db bliźniacze,
+  dw wpuszczane. Sprawdzone: 243 6×5=30, 320 4+2=6, 316B 4×2=8. Wpisy `$Variant` się powtarzają — z nich bierzemy tylko
+  wartości nz. Gdy podział nie jest jednoznaczny (202B: 2 i 5 zawiasów na drzwi) → uwaga „przybliżony”.
