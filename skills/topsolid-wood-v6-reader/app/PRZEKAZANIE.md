@@ -1,4 +1,4 @@
-# Przekazanie pracy — paczka2bom (stan 07.12.2026)
+# Przekazanie pracy — paczka2bom (stan 28.12.2026)
 
 Dla Claude Code w lokalnej sesji na komputerze Rafała. Przeczytaj w całości przed pracą.
 
@@ -10,24 +10,35 @@ Uruchamianie: przeciągnij zip/folder paczki na `uruchom.bat` → folder `wyniki
 
 Pliki: `paczka2bom.py` (reguły, okucia, BOM), `topsolid6.py` (czytnik formatu .top/.dft),
 `pdf_okucia.py` (PDF), `config/katalog_okuc.json` (katalog okuć, wagi), `zdjecia/` (zdjęcia do PDF),
-`porownaj.py`. Reguły biznesowe: `REGULY_OKUCIA_BOM.md` w repozytorium (poniżej najważniejsze).
+`porownaj.py`. Reguły biznesowe: `REGULY_OKUCIA_BOM.md` (w paczce zip obok tego pliku; poniżej najważniejsze).
 Repozytorium: GitHub `wmydh8m6sz-lab/agency-agents`, gałąź `claude/topsolid-wood-reader-skill-q5wqes`,
 katalog `skills/topsolid-wood-v6-reader/` (tam też `FORMAT_TOP_V6.md` — opis formatu pliku).
 
 Rozmawiaj z Rafałem po polsku, na „ty”, krótko.
 
-## ZADANIE OTWARTE — projekt 268: podwójne okucia z podzespołów
-Funkcja `subassembly_hw()` w `paczka2bom.py` rozwija podzespoły `TYPE_SA` z tabeli części (otwiera ich plik .top
-z paczki, mnoży okucia przez liczbę wystąpień) i DOKŁADA je do okuć z tabeli rysunku (`hw` z `ts.dft_tables`).
-- 266 (podstawa z szablonu `_szablony/podstawa u.top`): tabela rysunku NIE zawiera okuć podstawy → dodanie
-  4 minifixów było dobre (korpus 20, szuflady 32 — potwierdzone przez Rafała).
-- 202B: rysunek bez tabeli okuć → wszystko z podzespołów, dobrze.
-- 268: tabela rysunku JUŻ zawiera okucia podzespołów s1/s2/s3 („ZŁOŻENIE mcn=2 … p1=930mm”) → program
-  liczy je drugi raz: Rafix 156 zamiast 78, minifix 174 zamiast 90, kołki, zawiasy, prowadniki, Tandem też podwójnie.
-Do zrobienia: rozpoznać, kiedy tabela rysunku/tabela części już zawiera zawartość podzespołu (porównaj 266 i 268:
-liczby w `hw` vs `ts.parts_table` vs suma z podzespołów; flagi typu `$show_bom_detail` / `$is_transparent_from_bom`
-przy podzespole) i dodawać tylko to, czego brakuje. Sprawdzić regresję: 256, 242, 243, 202B, 266, 267 bez zmian.
-Paczka 268: folder `TK46_268_K` na tym komputerze. Pozostałe paczki Rafał ma lokalnie lub na Google Drive.
+## ZADANIE 1 (najważniejsze) — ręczne poprawki Rafała w liście zbiorczej
+Folder `K:\PROJEKTY\ITODI\DOKUMENTY\WYNIKI_OBL_VII_TURA_OKUCIA` (wyniki aplikacji dla VII tury) i `K:\PROJEKTY\ITODI\DOKUMENTY`.
+Jest tam plik zbiorczy, w którym Rafał ręcznie poprawiał okucia — błędów jest dużo. Sesja w chmurze nie miała dostępu do K:.
+1. Znajdź plik zbiorczy i wersję niepoprawioną (daty, nazwy, kopie). K: tylko CZYTAJ — niczego tam nie zmieniaj ani nie kasuj.
+2. Wypisz każdą różnicę: mebel, pozycja, ilość z aplikacji, ilość po poprawce. Sprawdź też kolory/komentarze/dopiski w Excelu.
+3. Ustal, którą wersją aplikacji to policzono. Błędy naprawione 23–28.12 (niżej) oddziel od nowych — najlepiej przelicz
+   te same paczki obecną wersją i dopiero wtedy porównuj.
+4. Dla każdej pozostałej różnicy znajdź przyczynę w modelu / tabeli rysunku. Czego nie rozumiesz — ZAPYTAJ, nie zgaduj.
+5. Dopiero potem popraw reguły i zrób regresję.
+
+## Naprawione 23–28.12.2026
+- 265A/268: okucia podzespołów liczone podwójnie (`sa_not_in_dft`). 268 i 265A nie były sprawdzone na całej paczce
+  (za duże dla chmury) — sprawdź: 265A+265B = 25 prowadników, 268 Rafix = 78.
+- Sekura, Ericson, ograniczniki frontu, siłowniki, konfirmaty, drążki z podzespołów (202B) są na liście. Okucie spoza katalogu
+  trafia na listę z nazwą z rysunku. Okucie z modelu, którego brak w tabeli rysunku, jest dodawane (281A: 8 zawiasów).
+- Zawiasy bez TIP-ON: co drugi na drzwiach z hamulcem (2→1/1, 3→2/1, 4→2/2, 5→3/2, 6→3/3), liczba na drzwi = parametr `nz`.
+
+## Pytania bez odpowiedzi (zapytaj przy okazji)
+- Ericson: kod 267.05.702 wzięty tylko z nazwy pliku modelu, waga nieznana.
+- Sprzęgło Tandem: listy z Google Drive mają 1 na szufladę, aplikacja 2 (lewe + prawe).
+- Ile krótkich wkrętów euro na mocowanie drążka (265A).
+- Zawias bez hamulca: czy 71T3550/3650/3750, jaka waga.
+- 202B: kontrola z 29.11 ma 131 minifixów, aplikacja 138 — przyczyna nieznana.
 
 ## Druga otwarta sprawa — kołki z bryły
 Rafał chce liczenia okuć z modelu, nie formuł. Kołki 8×35: obecnie max(model, formuła z arkusza itodi) —
